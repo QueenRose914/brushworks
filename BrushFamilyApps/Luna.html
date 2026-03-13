@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Luna's Learning Kingdom"/>
+  <meta name="theme-color" content="#1a0533"/>
+  <title>🏰 Luna's Learning Kingdom</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&family=Caveat:wght@400;500;600;700&family=Dancing+Script:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyB91lQHm_vhEVUPVvGQauExclSBWX0od-k",
+      authDomain: "galaxyplanner-1f7d4.firebaseapp.com",
+      projectId: "galaxyplanner-1f7d4",
+      storageBucket: "galaxyplanner-1f7d4.firebasestorage.app",
+      messagingSenderId: "486713277719",
+      appId: "1:486713277719:web:45b23a2cd8ab5462cccb52"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+    // Luna's own document in Firebase
+    window.firestoreDoc  = doc(db, "learning-kingdom", "luna");
+    window.firestoreGet  = getDoc;
+    window.firestoreSet  = setDoc;
+    window.firebaseReady = true;
+    window.dispatchEvent(new Event("firebase-ready"));
+  </script>
+  <style>html,body{margin:0;padding:0;background:#1a0533;min-height:100vh;}*{box-sizing:border-box;}
+  @keyframes sparkleFloat{0%,100%{transform:translateY(0) scale(1);opacity:0.3}50%{transform:translateY(-10px) scale(1.2);opacity:1}}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useRef, useEffect } = React;
+
+// ── COLORS ───────────────────────────────────────────────────────────────────
+const J = {
+  pink: "#FF1F8E", purple: "#A020F0", blue: "#0099FF",
+  green: "#32CD32", teal: "#00D4CC", orange: "#FF6B35",
+  gold: "#FFB300", dark: "#1a0533", card: "#0D0B24",
+  cardMid: "#141230", cardLt: "#1C1940", border: "#2a2560",
+  text: "#F0EEFF", muted: "#7878AA",
+};
+
+// ── GALAXY BACKGROUND ────────────────────────────────────────────────────────
+const STARS = Array.from({length:160}, () => ({
+  x: Math.random()*100, y: Math.random()*100,
+  r: Math.random()*1.6+0.3, op: Math.random()*0.65+0.2,
+  dur: (Math.random()*3+2).toFixed(1), delay: (Math.random()*4).toFixed(1),
+}));
+
+const SPARKLES = Array.from({length:18}, () => ({
+  x: Math.random()*98+1, y: Math.random()*98+1, sz: Math.random()*8+5,
+  color: [J.pink,J.purple,J.blue,J.teal,"#ffffff",J.orange][Math.floor(Math.random()*6)],
+  dur: (Math.random()*2+1.5).toFixed(1), delay: (Math.random()*4).toFixed(1),
+}));
+
+function GalaxyBg() {
+  return (
+    <div style={{position:"fixed",inset:0,zIndex:0,overflow:"hidden",pointerEvents:"none"}}>
+      <div style={{position:"absolute",inset:0,background:"linear-gradient(160deg,#1a0533 0%,#3d1060 40%,#1a0533 70%,#03020F 100%)"}}/>
+      <div style={{position:"absolute",inset:0,background:"radial-gradient(ellipse at 20% 30%,#3d106088 0%,transparent 55%),radial-gradient(ellipse at 80% 10%,#050d2e88 0%,transparent 50%),radial-gradient(ellipse at 60% 80%,#1a053388 0%,transparent 50%)"}}/>
+      <svg width="100%" height="100%" style={{position:"absolute",inset:0}}>
+        <defs>
+          {STARS.map((s,i)=>(
+            <radialGradient key={i} id={`sg${i}`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="white" stopOpacity={s.op}/>
+              <stop offset="100%" stopColor="white" stopOpacity="0"/>
+            </radialGradient>
+          ))}
+        </defs>
+        {STARS.map((s,i)=>(
+          <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill={`url(#sg${i})`}>
+            <animate attributeName="opacity" values={`${s.op};${(s.op*0.25).toFixed(2)};${s.op}`} dur={`${s.dur}s`} repeatCount="indefinite" begin={`${s.delay}s`}/>
+          </circle>
+        ))}
+        {SPARKLES.map((sp,i)=>{
+          const vx=sp.x*10, vy=sp.y*10, sz=sp.sz*2.5;
+          const pts=`${vx},${vy-sz} ${vx+sz*0.2},${vy-sz*0.2} ${vx+sz},${vy} ${vx+sz*0.2},${vy+sz*0.2} ${vx},${vy+sz} ${vx-sz*0.2},${vy+sz*0.2} ${vx-sz},${vy} ${vx-sz*0.2},${vy-sz*0.2}`;
+          return (
+            <polygon key={`sp${i}`} points={pts} fill={sp.color} opacity="0" style={{filter:`drop-shadow(0 0 3px ${sp.color})`}}>
+              <animate attributeName="opacity" values="0;0.8;0" dur={`${sp.dur}s`} repeatCount="indefinite" begin={`${sp.delay}s`}/>
+            </polygon>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+// ── DATA CONSTANTS ───────────────────────────────────────────────────────────
+const SUBJECTS = [
+  {name:"Language & Stories", emoji:"📚", ideas:["Go on a letter hunt","Trace the letter in salt","Build the letter with playdough","Letter collage from magazines","Giant sidewalk chalk letter","I spy game","Stamp the letter with paint"]},
+  {name:"Math & Patterns", emoji:"🔢", ideas:["Sort by color/size/shape","Count steps","Bake and measure","Snack patterns","More or less game","Rocket countdown","Shape quest"]},
+  {name:"World & Nature", emoji:"🌍", ideas:["Nature walk","Nature video","Plant something","Cloud shapes","Find a country","Volcano experiment","Bug hunt"]},
+  {name:"Creativity & Art", emoji:"🎨", ideas:["Free paint","Castle building","Make instruments","Crown design","Puppet show","Dance party","Clay creatures"]},
+  {name:"Life Skills", emoji:"🏠", ideas:["Dish washing","Table setting","Laundry sorting","Sweeping","Plant watering","Snack prep","Room tidying"]},
+  {name:"Custom / Other", emoji:"⭐", ideas:[]},
+];
+
+const MOODS = [["😄","Happy"],["🥳","Excited"],["😊","Calm"],["🤔","Curious"],["😴","Sleepy"],["😢","Sad"],["😤","Grumpy"],["😵‍💫","Overwhelmed"],["🤒","Not Well"]];
+
+const LETTERS = {
+  A:{items:[{e:"🍎",n:"Apple"},{e:"🐜",n:"Ant"},{e:"🐊",n:"Alligator"}],word:"Apple",sound:'says "Ah"'},
+  B:{items:[{e:"🐻",n:"Bear"},{e:"🎈",n:"Balloon"},{e:"🫐",n:"Blueberry"}],word:"Bear",sound:'says "Buh"'},
+  C:{items:[{e:"🐱",n:"Cat"},{e:"🍪",n:"Cookie"},{e:"🌵",n:"Cactus"}],word:"Cat",sound:'says "Kuh"'},
+  D:{items:[{e:"🐶",n:"Dog"},{e:"🦌",n:"Deer"},{e:"🥁",n:"Drum"}],word:"Dog",sound:'says "Duh"'},
+  E:{items:[{e:"🐘",n:"Elephant"},{e:"🦅",n:"Eagle"},{e:"🥚",n:"Egg"}],word:"Elephant",sound:'says "Eh"'},
+  F:{items:[{e:"🐸",n:"Frog"},{e:"🦊",n:"Fox"},{e:"🐟",n:"Fish"}],word:"Frog",sound:'says "Fff"'},
+  G:{items:[{e:"🦒",n:"Giraffe"},{e:"🐐",n:"Goat"},{e:"🍇",n:"Grapes"}],word:"Giraffe",sound:'says "Guh"'},
+  H:{items:[{e:"🐴",n:"Horse"},{e:"🦔",n:"Hedgehog"},{e:"🌺",n:"Hibiscus"}],word:"Horse",sound:'says "Huh"'},
+  I:{items:[{e:"🍦",n:"Ice Cream"},{e:"🦎",n:"Iguana"},{e:"🐛",n:"Inchworm"}],word:"Ice Cream",sound:'says "Ih"'},
+  J:{items:[{e:"🦭",n:"Jellyfish"},{e:"🌼",n:"Jasmine"},{e:"🐆",n:"Jaguar"}],word:"Jaguar",sound:'says "Juh"'},
+  K:{items:[{e:"🦘",n:"Kangaroo"},{e:"🪁",n:"Kite"},{e:"🔑",n:"Key"}],word:"Kangaroo",sound:'says "Kuh"'},
+  L:{items:[{e:"🦁",n:"Lion"},{e:"🦎",n:"Lizard"},{e:"🍋",n:"Lemon"}],word:"Lion",sound:'says "Lll"'},
+  M:{items:[{e:"🐭",n:"Mouse"},{e:"🌙",n:"Moon"},{e:"🍄",n:"Mushroom"}],word:"Mouse",sound:'says "Mmm"'},
+  N:{items:[{e:"🦕",n:"Newt"},{e:"🌙",n:"Night"},{e:"🎵",n:"Notes"}],word:"Newt",sound:'says "Nnn"'},
+  O:{items:[{e:"🐙",n:"Octopus"},{e:"🦦",n:"Otter"},{e:"🍊",n:"Orange"}],word:"Octopus",sound:'says "Oh"'},
+  P:{items:[{e:"🐧",n:"Penguin"},{e:"🦚",n:"Peacock"},{e:"🍕",n:"Pizza"}],word:"Penguin",sound:'says "Puh"'},
+  Q:{items:[{e:"👑",n:"Queen"},{e:"🦆",n:"Quail"},{e:"🪶",n:"Quill"}],word:"Queen",sound:'says "Kwuh"'},
+  R:{items:[{e:"🐰",n:"Rabbit"},{e:"🌈",n:"Rainbow"},{e:"🚀",n:"Rocket"}],word:"Rabbit",sound:'says "Rrr"'},
+  S:{items:[{e:"⭐",n:"Star"},{e:"🐍",n:"Snake"},{e:"🐑",n:"Sheep"}],word:"Star",sound:'says "Sss"'},
+  T:{items:[{e:"🐯",n:"Tiger"},{e:"🐢",n:"Turtle"},{e:"🌮",n:"Taco"}],word:"Tiger",sound:'says "Tuh"'},
+  U:{items:[{e:"☂️",n:"Umbrella"},{e:"🦄",n:"Unicorn"},{e:"🐳",n:"Urchin"}],word:"Umbrella",sound:'says "Uh"'},
+  V:{items:[{e:"🌸",n:"Violet"},{e:"🎻",n:"Violin"},{e:"🌋",n:"Volcano"}],word:"Violet",sound:'says "Vvv"'},
+  W:{items:[{e:"🐋",n:"Whale"},{e:"🐺",n:"Wolf"},{e:"🪄",n:"Wand"}],word:"Whale",sound:'says "Wuh"'},
+  X:{items:[{e:"🎸",n:"Xylophone"},{e:"✨",n:"X-ray"},{e:"🦴",n:"X-bone"}],word:"Xylophone",sound:'says "Ksss"'},
+  Y:{items:[{e:"🦬",n:"Yak"},{e:"🧶",n:"Yarn"},{e:"🪀",n:"Yo-yo"}],word:"Yak",sound:'says "Yuh"'},
+  Z:{items:[{e:"🦓",n:"Zebra"},{e:"⚡",n:"Zap"},{e:"🌀",n:"Zoom"}],word:"Zebra",sound:'says "Zzz"'},
+};
+
+const AFFIRMATIONS = ["I am smart and I am loved! 💛","I can do hard things! 💪","I am brave and strong! 🦁","My ideas are wonderful! 🌟","I am kind! 🌸","I am curious! 🔍","I am enough! ✨","My imagination is my superpower! 🪄","I make the world brighter! 🌈"];
+const QUESTIONS = ["If you had a magic wand, what would you wish for? ✨","If you were a princess, what would your castle look like? 🏰","What animal would you be? 🦁","Where would you fly? 🌍","What's your favorite thing? 💛","What food would you invent? 🍭","What makes you feel brave? 🦁"];
+
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday"];
+const DAY_DEFAULTS = {Monday:"Language & Stories",Tuesday:"Math & Patterns",Wednesday:"World & Nature",Thursday:"Creativity & Art",Friday:"Life Skills"};
+
+// ── FIREBASE HOOK ────────────────────────────────────────────────────────────
+function useData() {
+  const [data, setData] = useState({});
+  const [synced, setSynced] = useState(false);
+  const docRef = useRef(null);
+  const saveTimer = useRef(null);
+
+  useEffect(() => {
+    const ref = window.firestoreDoc;
+    if (!ref) return;
+    docRef.current = ref;
+    window.firestoreGet(ref).then(snap => {
+      if (snap.exists()) setData(snap.data());
+      setSynced(true);
+    }).catch(() => setSynced(true));
+  }, []);
+
+  const set = (k, v) => {
+    setData(p => {
+      const next = { ...p, [k]: v };
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        if (docRef.current) {
+          window.firestoreSet(docRef.current, next, { merge: true })
+            .catch(e => console.error("Save failed", e));
+        }
+      }, 1500);
+      return next;
+    });
+  };
+
+  const get = k => (data[k] != null ? data[k] : "");
+  const getJ = (k,d) => { try { var _p = JSON.parse((data[k] != null ? data[k] : "null")); return (_p != null ? _p : d); } catch { return d; } };
+  const setJ = (k,v) => set(k, JSON.stringify(v));
+  return { get, set, getJ, setJ, synced };
+}
+
+// ── UI COMPONENTS ────────────────────────────────────────────────────────────
+function Btn({ children, color=J.pink, onClick, small, style={} }) {
+  const [h,setH]=useState(false);
+  return (
+    <button onClick={onClick} onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)}
+      style={{background:h?color+"33":"transparent",border:`2px solid ${color}`,borderRadius:50,cursor:"pointer",padding:small?"5px 14px":"9px 22px",color,fontFamily:"'Fredoka One',cursive",fontSize:small?13:15,boxShadow:h?`0 0 18px ${color}55`:"none",transition:"all .2s",...style}}>
+      {children}
+    </button>
+  );
+}
+
+function Card({ children, accent=J.purple, style={}, noPad }) {
+  return (
+    <div style={{background:J.card+"EE",border:`2px solid ${accent}44`,borderRadius:18,padding:noPad?0:"18px 20px",boxShadow:`0 0 30px ${accent}18`,backdropFilter:"blur(8px)",...style}}>
+      {children}
+    </div>
+  );
+}
+
+function Label({ children }) {
+  return <div style={{fontFamily:"'Fredoka One',cursive",fontSize:11,letterSpacing:2,textTransform:"uppercase",color:J.muted,marginBottom:8}}>{children}</div>;
+}
+
+function Input({ value, onChange, placeholder, minH=80, color=J.purple, multiline=true }) {
+  if (!multiline) {
+    return (
+      <input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+        style={{width:"100%",background:J.cardLt+"CC",border:`1.5px solid ${color}33`,borderRadius:10,padding:"10px 12px",color:J.text,fontSize:16,fontFamily:"'Caveat',cursive"}}
+      />
+    );
+  }
+  return (
+    <div 
+      contentEditable
+      onBlur={e=>onChange(e.currentTarget.textContent)}
+      onInput={e=>onChange(e.currentTarget.textContent)}
+      suppressContentEditableWarning
+      style={{width:"100%",minHeight:minH,background:J.cardLt+"CC",border:`1.5px solid ${color}33`,borderRadius:10,padding:"10px 12px",color:J.text,fontSize:16,lineHeight:1.8,fontFamily:"'Caveat',cursive",overflow:"visible",whiteSpace:"pre-wrap"}}
+    >
+      {value || <span style={{color:J.muted,fontStyle:"italic"}}>{placeholder}</span>}
+    </div>
+  );
+}
+
+// ── MAIN APP ─────────────────────────────────────────────────────────────────
+function App() {
+  const [view,setView]=useState("weekly");
+  const {get,set,getJ,setJ,synced}=useData();
+
+  const getWeek = () => getJ("currentWeek", {weekLabel:"",days:DAYS.reduce((acc,d)=>({...acc,[d]:{subject:DAY_DEFAULTS[d],letter:"",plan:"",activities:[]}}),{})});
+  const setWeek = w => setJ("currentWeek", w);
+
+  const updateDay = (day,field,value) => {
+    const week = getWeek();
+    week.days[day][field] = value;
+    setWeek(week);
+  };
+
+  const archiveDay = async (day) => {
+    const week = getWeek();
+    const dayData = week.days[day];
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+    const archived = getJ("archivedDays",{});
+    archived[dateStr] = {...dayData,dayOfWeek:day,dateStr,archivedAt:new Date().toISOString()};
+    setJ("archivedDays",archived);
+    alert(`✨ ${day} saved to Past Days!`);
+  };
+
+  if(!synced) return <div style={{position:"relative",zIndex:1,padding:40,textAlign:"center",color:J.text}}>Loading...</div>;
+
+  return (
+    <>
+      <GalaxyBg />
+      <div style={{position:"relative",zIndex:1,maxWidth:900,margin:"0 auto",padding:"20px 16px"}}>
+        {view==="weekly" && <WeeklyView week={getWeek()} setWeek={setWeek} updateDay={updateDay} setView={setView} />}
+        {DAYS.includes(view) && <DayView day={view} week={getWeek()} updateDay={updateDay} archiveDay={archiveDay} setView={setView} />}
+        {view==="archive" && <ArchiveView archived={getJ("archivedDays",{})} setView={setView} />}
+      </div>
+    </>
+  );
+}
+
+// ── WEEKLY VIEW ──────────────────────────────────────────────────────────────
+function WeeklyView({week,setWeek,updateDay,setView}) {
+  return (<div>
+    <div style={{textAlign:"center",marginBottom:30}}>
+      <h1 style={{fontFamily:"'Fredoka One',cursive",fontSize:32,color:J.text,margin:0}}>🏰 Luna's Learning Kingdom</h1>
+      <p style={{color:J.muted,marginTop:8}}>where every day is an adventure</p>
+    </div>
+    <div style={{display:"flex",gap:10,justifyContent:"center",marginBottom:30,flexWrap:"wrap"}}>
+      <Btn color={J.purple} onClick={()=>setView("weekly")} style={{background:J.purple+"33"}}>🗓 Week</Btn>
+      {DAYS.map(d=><Btn key={d} color={J.pink} onClick={()=>setView(d)} small>{d.slice(0,3)}</Btn>)}
+      <Btn color={J.teal} onClick={()=>setView("archive")} small>📅 Past Days</Btn>
+    </div>
+    <Card accent={J.purple} style={{marginBottom:20}}>
+      <Label>WEEK OF</Label>
+      <input value={week.weekLabel} onChange={e=>{week.weekLabel=e.target.value;setWeek(week);}} placeholder="March 10-14" style={{width:"100%",background:J.cardLt,border:`1.5px solid ${J.purple}33`,borderRadius:10,padding:"10px 12px",color:J.text,fontSize:18,fontFamily:"'Caveat',cursive"}}/>
+    </Card>
+    <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      {DAYS.map((d,i)=><DayCard key={d} day={d} dayData={week.days[d]} updateDay={updateDay} setView={setView} i={i}/>)}
+    </div>
+  </div>);
+}
+
+function DayCard({day,dayData,updateDay,setView,i}) {
+  const colors=[J.purple,J.blue,J.green,J.orange,J.pink];
+  const c=colors[i%5];
+  const subj=SUBJECTS.find(s=>s.name===dayData.subject)||SUBJECTS[0];
+  return (
+    <Card accent={c} noPad>
+      <div style={{background:`linear-gradient(135deg,${c},${c}CC)`,padding:"12px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{display:"flex",alignItems:"center",gap:12}}>
+          <span style={{fontFamily:"'Fredoka One',cursive",fontSize:22,color:"white"}}>{dayData.letter||"?"}</span>
+          <div>
+            <div style={{fontFamily:"'Fredoka One',cursive",fontSize:16,color:"white"}}>{day}</div>
+            <div style={{fontSize:12,color:"rgba(255,255,255,0.8)"}}>{subj.emoji} {subj.name}</div>
+          </div>
+        </div>
+        <Btn small color="white" onClick={()=>setView(day)}>Open →</Btn>
+      </div>
+      <div style={{padding:"16px 18px"}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
+          <div><Label>SUBJECT</Label>
+            <select value={dayData.subject} onChange={e=>updateDay(day,"subject",e.target.value)} style={{width:"100%",background:J.cardLt,border:`1.5px solid ${c}33`,borderRadius:8,padding:"8px",color:J.text,fontSize:14}}>
+              {SUBJECTS.map(s=><option key={s.name} value={s.name}>{s.emoji} {s.name}</option>)}
+            </select>
+          </div>
+          <div><Label>LETTER</Label>
+            <select value={dayData.letter} onChange={e=>updateDay(day,"letter",e.target.value)} style={{width:"100%",background:J.cardLt,border:`1.5px solid ${c}33`,borderRadius:8,padding:"8px",color:J.text,fontSize:14}}>
+              <option value="">Pick...</option>
+              {Object.keys(LETTERS).map(l=><option key={l} value={l}>{l} — {LETTERS[l].word}</option>)}
+            </select>
+          </div>
+        </div>
+        <Label>PLAN</Label>
+        <Input value={dayData.plan||""} onChange={v=>updateDay(day,"plan",v)} placeholder="What will you do?" minH={70} color={c}/>
+      </div>
+    </Card>
+  );
+}
+
+// ── DAY VIEW ─────────────────────────────────────────────────────────────────
+function DayView({day,week,updateDay,archiveDay,setView}) {
+  const colors={Monday:J.purple,Tuesday:J.blue,Wednesday:J.green,Thursday:J.orange,Friday:J.pink};
+  const c=colors[day]||J.purple;
+  const dayData=week.days[day];
+  const subj=SUBJECTS.find(s=>s.name===dayData.subject)||SUBJECTS[0];
+  const activities=dayData.activities||[];
+  const setActivities=acts=>updateDay(day,"activities",acts);
+
+  const [kidMood,setKidMood]=useState("");
+  const [momMood,setMomMood]=useState("");
+  const [gratKid,setGratKid]=useState("");
+  const [gratMom,setGratMom]=useState("");
+  const [aff,setAff]=useState("");
+  const [qod,setQod]=useState("");
+  const [qodKid,setQodKid]=useState("");
+  const [qodMom,setQodMom]=useState("");
+  const [dayRating,setDayRating]=useState(0);
+  const [notes,setNotes]=useState("");
+
+  const letterInfo=dayData.letter?LETTERS[dayData.letter]:null;
+
+  return (<div>
+    <Btn color={J.muted} onClick={()=>setView("weekly")} style={{marginBottom:20}}>← Back</Btn>
+
+    <Card accent={c} noPad style={{marginBottom:20,overflow:"hidden"}}>
+      {/* Galaxy Castle Header */}
+      <div style={{
+        position:"relative",
+        background:`linear-gradient(135deg,${c}22 0%,${c}44 50%,${c}22 100%)`,
+        padding:"0",
+        minHeight:200,
+        overflow:"hidden"
+      }}>
+        {/* Starry sky background */}
+        <div style={{position:"absolute",inset:0,background:"linear-gradient(180deg,#0a0520 0%,#1a0f3d 40%,#2d1b5e 100%)"}}/>
+        
+        {/* Auroras */}
+        <div style={{position:"absolute",inset:0,background:`radial-gradient(ellipse at 20% 30%,${J.purple}44 0%,transparent 50%),radial-gradient(ellipse at 80% 40%,${J.pink}33 0%,transparent 50%),radial-gradient(ellipse at 50% 60%,${J.blue}22 0%,transparent 60%)`}}/>
+        
+        {/* Stars */}
+        <svg style={{position:"absolute",inset:0,width:"100%",height:"100%"}}>
+          {Array.from({length:40},(_,i)=>({x:Math.random()*100,y:Math.random()*100,r:Math.random()*1.5+0.3,op:Math.random()*0.8+0.2})).map((s,i)=>(
+            <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="white" opacity={s.op}>
+              <animate attributeName="opacity" values={`${s.op};${s.op*0.3};${s.op}`} dur={`${Math.random()*3+2}s`} repeatCount="indefinite"/>
+            </circle>
+          ))}
+        </svg>
+        
+        {/* Castle silhouette with CSS */}
+        <div style={{position:"absolute",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:400}}>
+          {/* Central tower */}
+          <div style={{position:"absolute",bottom:0,left:"50%",transform:"translateX(-50%)",width:80,height:140,background:`linear-gradient(180deg,${c}DD,${c}AA)`,borderRadius:"8px 8px 0 0",boxShadow:`0 0 30px ${c}88,inset 0 0 20px ${c}44`}}>
+            {/* Tower top */}
+            <div style={{position:"absolute",top:-30,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"45px solid transparent",borderRight:"45px solid transparent",borderBottom:`30px solid ${c}DD`}}/>
+            <div style={{position:"absolute",top:-45,left:"50%",transform:"translateX(-50%)",width:12,height:20,background:J.gold,borderRadius:"2px 2px 0 0"}}/>
+            {/* Windows */}
+            <div style={{position:"absolute",top:40,left:"50%",transform:"translateX(-50%)",width:20,height:25,background:J.orange,borderRadius:"10px 10px 0 0",boxShadow:`0 0 15px ${J.orange}`,opacity:0.9}}/>
+            <div style={{position:"absolute",top:80,left:"50%",transform:"translateX(-50%)",width:20,height:25,background:J.orange,borderRadius:"10px 10px 0 0",boxShadow:`0 0 15px ${J.orange}`,opacity:0.9}}/>
+          </div>
+          
+          {/* Left tower */}
+          <div style={{position:"absolute",bottom:0,left:"20%",width:50,height:90,background:`linear-gradient(180deg,${c}CC,${c}99)`,borderRadius:"6px 6px 0 0",boxShadow:`0 0 20px ${c}66`}}>
+            <div style={{position:"absolute",top:-20,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"30px solid transparent",borderRight:"30px solid transparent",borderBottom:`20px solid ${c}CC`}}/>
+            <div style={{position:"absolute",top:30,left:"50%",transform:"translateX(-50%)",width:15,height:20,background:J.orange,borderRadius:"8px 8px 0 0",boxShadow:`0 0 12px ${J.orange}`,opacity:0.8}}/>
+          </div>
+          
+          {/* Right tower */}
+          <div style={{position:"absolute",bottom:0,right:"20%",width:50,height:90,background:`linear-gradient(180deg,${c}CC,${c}99)`,borderRadius:"6px 6px 0 0",boxShadow:`0 0 20px ${c}66`}}>
+            <div style={{position:"absolute",top:-20,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"30px solid transparent",borderRight:"30px solid transparent",borderBottom:`20px solid ${c}CC`}}/>
+            <div style={{position:"absolute",top:30,left:"50%",transform:"translateX(-50%)",width:15,height:20,background:J.orange,borderRadius:"8px 8px 0 0",boxShadow:`0 0 12px ${J.orange}`,opacity:0.8}}/>
+          </div>
+          
+          {/* Main castle body */}
+          <div style={{position:"absolute",bottom:0,left:"50%",transform:"translateX(-50%)",width:200,height:70,background:`linear-gradient(180deg,${c}BB,${c}88)`,boxShadow:`0 0 25px ${c}77`}}>
+            <div style={{position:"absolute",top:15,left:30,width:25,height:30,background:J.orange,borderRadius:"12px 12px 0 0",boxShadow:`0 0 12px ${J.orange}`,opacity:0.7}}/>
+            <div style={{position:"absolute",top:15,right:30,width:25,height:30,background:J.orange,borderRadius:"12px 12px 0 0",boxShadow:`0 0 12px ${J.orange}`,opacity:0.7}}/>
+          </div>
+        </div>
+        
+        {/* Magical sparkles */}
+        {[...Array(8)].map((_,i)=>({x:Math.random()*100,y:Math.random()*60,delay:Math.random()*3})).map((sp,i)=>(
+          <div key={i} style={{position:"absolute",left:`${sp.x}%`,top:`${sp.y}%`,fontSize:12,animation:`sparkleFloat ${2+Math.random()}s ease-in-out infinite`,animationDelay:`${sp.delay}s`}}>✨</div>
+        ))}
+        
+        {/* Day title overlay */}
+        <div style={{position:"relative",padding:"140px 20px 20px",zIndex:10}}>
+          <div style={{fontFamily:"'Fredoka One',cursive",fontSize:28,color:"white",textShadow:"0 0 20px rgba(0,0,0,0.8), 0 2px 4px rgba(0,0,0,0.5)",textAlign:"center"}}>👑 {day}</div>
+          <div style={{fontSize:14,color:"rgba(255,255,255,0.95)",textAlign:"center",marginTop:4,textShadow:"0 0 10px rgba(0,0,0,0.6)"}}>{subj.emoji} {subj.name}</div>
+        </div>
+      </div>
+      <div style={{padding:"16px 20px"}}>
+        {letterInfo?(
+          <div style={{display:"flex",alignItems:"center",gap:14}}>
+            <div style={{fontFamily:"'Fredoka One',cursive",fontSize:64,color:c}}>{dayData.letter}</div>
+            <div>
+              <div style={{fontFamily:"'Fredoka One',cursive",fontSize:16,color:J.text}}>{dayData.letter} is for {letterInfo.word}!</div>
+              <div style={{fontSize:12,color:J.muted}}>{dayData.letter} {letterInfo.sound}</div>
+              <div style={{display:"flex",gap:6,marginTop:8}}>
+                {letterInfo.items.map((it,i)=><div key={i} style={{textAlign:"center"}}><div style={{fontSize:20}}>{it.e}</div><div style={{fontSize:9,color:J.muted}}>{it.n}</div></div>)}
+              </div>
+            </div>
+          </div>
+        ):<div style={{fontStyle:"italic",color:J.muted}}>Set a letter in Weekly</div>}
+      </div>
+    </Card>
+
+    <Card accent={c} style={{marginBottom:20}}>
+      <h3 style={{fontFamily:"'Fredoka One',cursive",fontSize:18,color:c}}>🌅 Morning Check-In</h3>
+      
+      <Label>HOW ARE WE FEELING?</Label>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
+        <div style={{background:J.cardLt,padding:"12px",borderRadius:10,border:`2px solid ${J.pink}22`}}>
+          <div style={{fontFamily:"'Fredoka One',cursive",fontSize:13,color:J.pink,marginBottom:8,textAlign:"center"}}>🌸 Her Mood</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"center"}}>
+            {MOODS.map(([em,lb])=><div key={em} onClick={()=>setKidMood(em)} style={{cursor:"pointer",padding:"6px 8px",borderRadius:8,background:kidMood===em?J.pink+"22":"transparent",border:`2px solid ${kidMood===em?J.pink:"transparent"}`,textAlign:"center"}}><div style={{fontSize:18}}>{em}</div><div style={{fontSize:9,color:J.muted}}>{lb}</div></div>)}
+          </div>
+        </div>
+        <div style={{background:J.cardLt,padding:"12px",borderRadius:10,border:`2px solid ${J.blue}22`}}>
+          <div style={{fontFamily:"'Fredoka One',cursive",fontSize:13,color:J.blue,marginBottom:8,textAlign:"center"}}>💜 Your Mood</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"center"}}>
+            {MOODS.map(([em,lb])=><div key={em} onClick={()=>setMomMood(em)} style={{cursor:"pointer",padding:"6px 8px",borderRadius:8,background:momMood===em?J.blue+"22":"transparent",border:`2px solid ${momMood===em?J.blue:"transparent"}`,textAlign:"center"}}><div style={{fontSize:18}}>{em}</div><div style={{fontSize:9,color:J.muted}}>{lb}</div></div>)}
+          </div>
+        </div>
+      </div>
+
+      <Label>TODAY'S AFFIRMATION</Label>
+      <div style={{background:J.cardLt,padding:"14px",borderRadius:10,textAlign:"center",marginBottom:8}}>
+        <div style={{fontFamily:"'Fredoka One',cursive",fontSize:16,color:J.orange,lineHeight:1.4}}>{aff||"Press button for today's affirmation! 🌈"}</div>
+      </div>
+      <div style={{textAlign:"center",marginBottom:16}}><Btn small color={J.orange} onClick={()=>setAff(AFFIRMATIONS[Math.floor(Math.random()*AFFIRMATIONS.length)])}>✨ New Affirmation</Btn></div>
+      
+      <Label>GRATITUDE — WHAT ARE WE THANKFUL FOR?</Label>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
+        <div>
+          <div style={{fontSize:11,color:J.pink,marginBottom:4,fontWeight:"bold"}}>🌸 She is grateful for…</div>
+          <Input value={gratKid} onChange={setGratKid} placeholder="She said..." minH={60} color={J.pink}/>
+        </div>
+        <div>
+          <div style={{fontSize:11,color:J.blue,marginBottom:4,fontWeight:"bold"}}>💜 You are grateful for…</div>
+          <Input value={gratMom} onChange={setGratMom} placeholder="I'm grateful for..." minH={60} color={J.blue}/>
+        </div>
+      </div>
+
+      <Label>💫 QUESTION OF THE DAY</Label>
+      <div style={{background:J.cardLt,padding:"14px 16px",borderRadius:10,marginBottom:8}}>
+        <div style={{fontFamily:"'Fredoka One',cursive",fontSize:15,color:J.teal,marginBottom:12,fontStyle:"italic",lineHeight:1.4}}>
+          {qod||"Press the button for today's magical question! ✨"}
+        </div>
+        {qod && (
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+            <div>
+              <div style={{fontSize:11,color:J.pink,marginBottom:4,fontWeight:"bold"}}>🌸 Her Answer</div>
+              <Input value={qodKid} onChange={setQodKid} placeholder="She said..." minH={50} color={J.pink}/>
+            </div>
+            <div>
+              <div style={{fontSize:11,color:J.blue,marginBottom:4,fontWeight:"bold"}}>💜 Your Answer</div>
+              <Input value={qodMom} onChange={setQodMom} placeholder="I said..." minH={50} color={J.blue}/>
+            </div>
+          </div>
+        )}
+      </div>
+      <div style={{textAlign:"center"}}><Btn small color={J.teal} onClick={()=>setQod(QUESTIONS[Math.floor(Math.random()*QUESTIONS.length)])}>💫 New Question</Btn></div>
+    </Card>
+
+    <Card accent={c} style={{marginBottom:20}}>
+      <h3 style={{fontFamily:"'Fredoka One',cursive",fontSize:18,color:c}}>{subj.emoji} Activities</h3>
+      <Btn color={c} onClick={()=>setActivities([...activities,{id:Date.now(),title:"",desc:"",done:false}])} style={{marginBottom:16}}>+ Add Activity</Btn>
+      {activities.length===0?<div style={{textAlign:"center",padding:40,color:J.muted,fontStyle:"italic"}}>No activities yet! ✨</div>:
+        activities.map(act=>(
+          <div key={act.id} style={{background:act.done?J.green+"11":J.cardLt,border:`2px solid ${act.done?J.green+"44":c+"33"}`,borderRadius:10,padding:"14px 16px",marginBottom:12,position:"relative"}}>
+            {act.done&&<div style={{position:"absolute",top:-8,right:-8,background:J.green,color:"white",borderRadius:"50%",width:28,height:28,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,boxShadow:`0 0 12px ${J.green}88`}}>✓</div>}
+            <input value={act.title} onChange={e=>{act.title=e.target.value;setActivities([...activities]);}} placeholder="Activity name..." style={{width:"100%",background:"transparent",border:"none",borderBottom:`2px solid ${c}33`,padding:"6px 0",marginBottom:10,color:J.text,fontSize:18,fontWeight:"bold",fontFamily:"'Dancing Script',cursive"}}/>
+            <div 
+              contentEditable
+              onBlur={e=>{act.desc=e.currentTarget.textContent;setActivities([...activities]);}}
+              suppressContentEditableWarning
+              style={{width:"100%",minHeight:60,color:J.text,fontSize:16,lineHeight:1.8,fontFamily:"'Caveat',cursive",whiteSpace:"pre-wrap",padding:"4px 0"}}
+            >
+              {act.desc||<span style={{color:J.muted,fontStyle:"italic"}}>What will you do? Materials? Goals?</span>}
+            </div>
+            <div style={{display:"flex",justifyContent:"space-between",marginTop:12,paddingTop:10,borderTop:`1px solid ${c}22`}}>
+              <label style={{display:"flex",alignItems:"center",gap:8,cursor:"pointer"}}><input type="checkbox" checked={act.done} onChange={()=>{act.done=!act.done;setActivities([...activities]);}} style={{width:18,height:18}}/><span style={{fontSize:14,color:J.muted,fontFamily:"'Nunito',sans-serif"}}>{act.done?"✨ Mastered!":"Mark as complete"}</span></label>
+              <span onClick={()=>setActivities(activities.filter(a=>a.id!==act.id))} style={{cursor:"pointer",fontSize:20,color:J.muted,opacity:0.5,transition:"opacity .2s"}} onMouseEnter={e=>e.target.style.opacity=1} onMouseLeave={e=>e.target.style.opacity=0.5}>✕</span>
+            </div>
+          </div>
+        ))
+      }
+    </Card>
+
+    <Card accent={J.purple} style={{marginBottom:20}}>
+      <h3 style={{fontFamily:"'Fredoka One',cursive",fontSize:18,color:J.purple}}>⭐ End of Day</h3>
+      <Label>HOW DID TODAY GO?</Label>
+      <div style={{display:"flex",gap:8,alignItems:"center",marginBottom:16}}>
+        {[1,2,3,4,5].map(n=><span key={n} onClick={()=>setDayRating(n)} style={{fontSize:32,cursor:"pointer",opacity:dayRating>=n?1:0.25,filter:dayRating>=n?"none":"grayscale(1)"}}>⭐</span>)}
+        <span style={{fontFamily:"'Fredoka One',cursive",fontSize:14,color:J.gold,marginLeft:8}}>{["","😞 Rough","😕 Not Great","😊 Good","😄 Great!","🌟 Perfect!"][dayRating]}</span>
+      </div>
+      <Label>MOTHER'S NOTES</Label>
+      <Input value={notes} onChange={setNotes} placeholder="How did Luna do? Breakthroughs? Challenges?" minH={100} color={J.purple}/>
+    </Card>
+
+    <div style={{textAlign:"center"}}>
+      <Btn color={J.green} onClick={()=>archiveDay(day)}>✨ Finish {day}</Btn>
+    </div>
+  </div>);
+}
+
+// ── ARCHIVE VIEW ─────────────────────────────────────────────────────────────
+function ArchiveView({archived,setView}) {
+  return (<div>
+    <Btn color={J.muted} onClick={()=>setView("weekly")} style={{marginBottom:20}}>← Back</Btn>
+    <div style={{textAlign:"center",marginBottom:30}}>
+      <h1 style={{fontFamily:"'Fredoka One',cursive",fontSize:28,color:J.text}}>📅 Past Days</h1>
+    </div>
+    <Card accent={J.teal}>
+      {Object.entries(archived).length===0?<div style={{textAlign:"center",padding:40,color:J.muted,fontStyle:"italic"}}>No archived days yet!</div>:
+        Object.entries(archived).map(([date,data])=>(
+          <div key={date} style={{background:J.cardLt,padding:"12px 16px",borderRadius:10,marginBottom:12}}>
+            <div style={{fontFamily:"'Fredoka One',cursive",fontSize:16,color:J.text,marginBottom:4}}>{data.dayOfWeek} — {date}</div>
+            <div style={{fontSize:13,color:J.muted}}>{SUBJECTS.find(s=>s.name===data.subject)?.emoji} {data.subject} • Letter {data.letter}</div>
+            <div style={{fontSize:13,color:J.muted,marginTop:4}}>{data.activities?.length||0} activities</div>
+          </div>
+        ))
+      }
+    </Card>
+  </div>);
+}
+
+ReactDOM.render(<App />, document.getElementById("root"));
+  </script>
+</body>
+</html>

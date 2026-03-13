@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Brush Family Planner"/>
+  <meta name="theme-color" content="#03020F"/>
+  <title>✦ Brush Family Planner ✦</title>
+  <link rel="manifest" href="manifest.json"/>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    const firebaseConfig = {
+      apiKey: "AIzaSyB91lQHm_vhEVUPVvGQauExclSBWX0od-k",
+      authDomain: "galaxyplanner-1f7d4.firebaseapp.com",
+      projectId: "galaxyplanner-1f7d4",
+      storageBucket: "galaxyplanner-1f7d4.firebasestorage.app",
+      messagingSenderId: "486713277719",
+      appId: "1:486713277719:web:45b23a2cd8ab5462cccb52"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+    window.firestoreDoc  = doc(db, "planner", "brush-family");
+    window.firestoreGet  = getDoc;
+    window.firestoreSet  = setDoc;
+    window.firebaseReady = true;
+    window.dispatchEvent(new Event("firebase-ready"));
+  </script>
+  <style>html,body{margin:0;padding:0;background:#03020F;min-height:100vh;}*{box-sizing:border-box;}</style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useRef, useEffect } = React;
+
+
+const J = {
+  pink:    "#FF1F8E",
+  purple:  "#A020F0",
+  blue:    "#0099FF",
+  green:   "#32CD32",
+  teal:    "#00D4CC",
+  orange:  "#FF6B35",
+  dark:    "#03020F",
+  card:    "#0D0B24",
+  cardMid: "#141230",
+  cardLt:  "#1C1940",
+  border:  "#2a2560",
+  text:    "#F0EEFF",
+  muted:   "#7878AA",
+};
+
+const DAY_COLORS = [J.pink, J.purple, J.blue, J.green, J.teal, J.orange, "#C678DD"];
+const DAYS       = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const DAYS_FULL  = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MONTHS     = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const FLOW_BLOCKS = [
+  { id:"morning",   label:"🌅 Morning",   sub:"wake up → noon",  color: J.green  },
+  { id:"midday",    label:"☀️ Midday",    sub:"noon → 3pm",      color: J.teal   },
+  { id:"afternoon", label:"🌤 Afternoon", sub:"3pm → 6pm",       color: J.blue   },
+  { id:"evening",   label:"🌙 Evening",   sub:"6pm → wind down", color: J.purple },
+];
+
+const STARS = Array.from({length:160}, () => ({
+  x: Math.random()*100, y: Math.random()*100,
+  r: Math.random()*1.6+0.3,
+  op: Math.random()*0.65+0.2,
+  dur: (Math.random()*3+2).toFixed(1),
+  delay: (Math.random()*4).toFixed(1),
+}));
+const SPARKLE_COLORS = [J.pink,J.purple,J.blue,J.teal,"#ffffff",J.orange];
+const SPARKLES = Array.from({length:18}, () => ({
+  x: Math.random()*98+1, y: Math.random()*98+1,
+  sz: Math.random()*8+5,
+  color: SPARKLE_COLORS[Math.floor(Math.random()*SPARKLE_COLORS.length)],
+  dur: (Math.random()*2+1.5).toFixed(1),
+  delay: (Math.random()*4).toFixed(1),
+}));
+
+const getDaysInMonth = (y,m) => new Date(y,m+1,0).getDate();
+const getFirstDay    = (y,m) => (new Date(y,m,1).getDay()+6)%7;
+
+// Given a week offset from the current Monday, return 7 Date objects Mon–Sun
+function getWeekDates(offset) {
+  const now = new Date();
+  const dow = (now.getDay()+6)%7; // 0=Mon
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - dow + offset*7);
+  monday.setHours(0,0,0,0);
+  return Array.from({length:7}, (_,i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate()+i);
+    return d;
+  });
+}
+
+function fmtShort(date) {
+  return date.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+}
+
+// Unique key for any given Date
+function dateKey(date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function isSameDay(a, b) {
+  return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+}
+
+// ── Galaxy Background ────────────────────────────────────────────────────────
+function GalaxyBackground() {
+  return (
+    <div style={{ position:"fixed",inset:0,zIndex:0,overflow:"hidden",pointerEvents:"none" }}>
+      <div style={{ position:"absolute",inset:0,background:"linear-gradient(160deg,#03020F 0%,#080518 40%,#0a0320 70%,#03020F 100%)" }}/>
+      <div style={{ position:"absolute",inset:0,background:"radial-gradient(ellipse at 20% 30%,#1a053388 0%,transparent 55%),radial-gradient(ellipse at 80% 10%,#050d2e88 0%,transparent 50%),radial-gradient(ellipse at 60% 80%,#0d104088 0%,transparent 50%),radial-gradient(ellipse at 10% 90%,#1a002288 0%,transparent 40%)" }}/>
+      <div style={{ position:"absolute",inset:0,background:`radial-gradient(ellipse at 75% 25%,${J.purple}22 0%,transparent 40%),radial-gradient(ellipse at 25% 75%,${J.pink}18 0%,transparent 35%),radial-gradient(ellipse at 50% 50%,${J.blue}0F 0%,transparent 60%),radial-gradient(ellipse at 90% 60%,${J.teal}12 0%,transparent 30%)` }}/>
+      <svg width="100%" height="100%" style={{ position:"absolute",inset:0 }}>
+        <defs>
+          {STARS.map((s,i)=>(
+            <radialGradient key={i} id={`sg${i}`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="white" stopOpacity={s.op}/>
+              <stop offset="100%" stopColor="white" stopOpacity="0"/>
+            </radialGradient>
+          ))}
+        </defs>
+        {STARS.map((s,i)=>(
+          <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill={`url(#sg${i})`}>
+            <animate attributeName="opacity" values={`${s.op};${(s.op*0.25).toFixed(2)};${s.op}`} dur={`${s.dur}s`} repeatCount="indefinite" begin={`${s.delay}s`}/>
+          </circle>
+        ))}
+        {SPARKLES.map((sp,i)=>{
+          const vx=sp.x*10, vy=sp.y*10, sz=sp.sz*2.5;
+          const pts=`${vx},${vy-sz} ${vx+sz*0.2},${vy-sz*0.2} ${vx+sz},${vy} ${vx+sz*0.2},${vy+sz*0.2} ${vx},${vy+sz} ${vx-sz*0.2},${vy+sz*0.2} ${vx-sz},${vy} ${vx-sz*0.2},${vy-sz*0.2}`;
+          return (
+            <polygon key={`sp${i}`} points={pts} fill={sp.color} opacity="0" style={{ filter:`drop-shadow(0 0 3px ${sp.color})` }}>
+              <animate attributeName="opacity" values="0;0.8;0" dur={`${sp.dur}s`} repeatCount="indefinite" begin={`${sp.delay}s`}/>
+            </polygon>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+// ── SVG Water Bottle ─────────────────────────────────────────────────────────
+function WaterBottle({ filled, index, onClick, color }) {
+  const [hov,setHov]=useState(false);
+  return (
+    <div onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
+      style={{ cursor:"pointer",transition:"transform .2s",transform:hov?"scale(1.13) translateY(-4px)":"scale(1)",display:"flex",flexDirection:"column",alignItems:"center",gap:3 }}>
+      <svg width="34" height="62" viewBox="0 0 34 62" style={{ filter:filled?`drop-shadow(0 0 7px ${color})`:"none",transition:"filter .3s" }}>
+        <rect x="11" y="1" width="12" height="7" rx="3" fill={filled?color:J.border} opacity={filled?1:0.35}/>
+        <rect x="12" y="7" width="10" height="5" fill={filled?color:J.border} opacity={filled?0.75:0.25}/>
+        <path d="M7 14 Q5 17 5 21 L5 53 Q5 57 9 57 L25 57 Q29 57 29 53 L29 21 Q29 17 27 14 Z" fill={J.cardLt} stroke={filled?color:J.border} strokeWidth="1.8" opacity={filled?1:0.45}/>
+        {filled&&<>
+          <clipPath id={`cb${index}`}><path d="M7 14 Q5 17 5 21 L5 53 Q5 57 9 57 L25 57 Q29 57 29 53 L29 21 Q29 17 27 14 Z"/></clipPath>
+          <rect x="0" y="22" width="34" height="37" fill={color} opacity="0.28" clipPath={`url(#cb${index})`}/>
+          <rect x="0" y="40" width="34" height="19" fill={color} opacity="0.45" clipPath={`url(#cb${index})`}/>
+          <line x1="9" y1="37" x2="25" y2="37" stroke={color} strokeWidth="1" opacity="0.4" clipPath={`url(#cb${index})`}/>
+          <line x1="9" y1="44" x2="25" y2="44" stroke={color} strokeWidth="1" opacity="0.3" clipPath={`url(#cb${index})`}/>
+        </>}
+        <rect x="10" y="20" width="4" height="20" rx="2" fill="white" opacity={filled?0.22:0.07}/>
+      </svg>
+      <span style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:filled?color:J.muted }}>{index+1}</span>
+    </div>
+  );
+}
+
+// ── Data hook ────────────────────────────────────────────────────────────────
+function useData() {
+  const [data, setData]   = useState({});
+  const [synced, setSynced] = useState(false);
+  const docRef   = useRef(null);
+  const saveTimer = useRef(null);
+
+  useEffect(() => {
+    const ref = window.firestoreDoc;
+    if (!ref) return;
+    docRef.current = ref;
+    window.firestoreGet(ref).then(snap => {
+      if (snap.exists()) setData(snap.data().plannerData || {});
+      setSynced(true);
+    }).catch(() => setSynced(true));
+  }, []);
+
+  const set = (k, v) => {
+    setData(p => {
+      const next = { ...p, [k]: v };
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        if (docRef.current) {
+          window.firestoreSet(docRef.current, { plannerData: next }, { merge: true })
+            .catch(e => console.error("Save failed", e));
+        }
+      }, 1500);
+      return next;
+    });
+  };
+
+  const get  = k     => (data[k] != null ? data[k] : "");
+  const getJ = (k,d) => { try { var _p = JSON.parse((data[k] != null ? data[k] : "null")); return (_p != null ? _p : d); } catch { return d; } };
+  const setJ = (k,v) => set(k, JSON.stringify(v));
+  return { get, set, getJ, setJ, synced };
+}
+
+// ── Shared UI ────────────────────────────────────────────────────────────────
+function GlowBtn({ children, color=J.pink, onClick, small, style={}, disabled }) {
+  const [h,setH]=useState(false);
+  return (
+    <button onClick={onClick} disabled={disabled}
+      onMouseEnter={()=>setH(true)} onMouseLeave={()=>setH(false)}
+      style={{ background:h&&!disabled?color+"33":"transparent",border:`2px solid ${disabled?J.border:color}`,borderRadius:50,cursor:disabled?"default":"pointer",padding:small?"5px 14px":"9px 22px",color:disabled?J.muted:color,fontFamily:"'Fredoka One',cursive",fontSize:small?13:15,boxShadow:h&&!disabled?`0 0 18px ${color}55`:"none",transition:"all .2s",whiteSpace:"nowrap",opacity:disabled?.4:1,...style }}>
+      {children}
+    </button>
+  );
+}
+
+function Card({ children, accent=J.purple, style={}, noPad }) {
+  return (
+    <div style={{ background:J.card+"EE",border:`2px solid ${accent}44`,borderRadius:18,padding:noPad?0:"18px 20px",boxShadow:`0 0 30px ${accent}18,inset 0 0 40px #ffffff03`,backdropFilter:"blur(8px)",overflow:"hidden",...style }}>
+      {children}
+    </div>
+  );
+}
+
+function Label({ children, color=J.muted }) {
+  return <div style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,letterSpacing:3,textTransform:"uppercase",color,marginBottom:8 }}>{children}</div>;
+}
+
+function Textarea({ value, onChange, placeholder, minH=80, color=J.purple, style={} }) {
+  return (
+    <textarea value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}
+      style={{ width:"100%",minHeight:minH,background:J.cardLt+"CC",border:`1.5px solid ${color}33`,borderRadius:10,padding:"10px 12px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:14,lineHeight:1.6,outline:"none",resize:"vertical",boxSizing:"border-box",...style }}
+      onFocus={e=>e.target.style.borderColor=color}
+      onBlur={e =>e.target.style.borderColor=color+"33"}
+    />
+  );
+}
+
+function FlowChecklist({ items, setItems, color }) {
+  const [draft,setDraft]=useState("");
+  const ref=useRef();
+  const add=()=>{ const t=draft.trim();if(!t)return;setItems([...items,{id:Date.now(),text:t,done:false}]);setDraft("");ref.current && ref.current.focus(); };
+  const toggle=id=>setItems(items.map(i=>i.id===id?{...i,done:!i.done}:i));
+  const remove=id=>setItems(items.filter(i=>i.id!==id));
+  const update=(id,v)=>setItems(items.map(i=>i.id===id?{...i,text:v}:i));
+  return (
+    <div style={{ display:"flex",flexDirection:"column",gap:5 }}>
+      {items.map(item=>(
+        <div key={item.id} style={{ display:"flex",alignItems:"center",gap:7 }}>
+          <div onClick={()=>toggle(item.id)} style={{ width:18,height:18,borderRadius:4,border:`2px solid ${color}`,background:item.done?color:"transparent",flexShrink:0,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,color:J.dark,transition:"all .15s",boxShadow:item.done?`0 0 8px ${color}77`:"none" }}>{item.done&&"✓"}</div>
+          <input value={item.text} onChange={e=>update(item.id,e.target.value)} style={{ flex:1,background:"transparent",border:"none",borderBottom:`1px solid ${color}22`,padding:"2px 4px",color:item.done?J.muted:J.text,fontFamily:"'Nunito',sans-serif",fontSize:13,outline:"none",textDecoration:item.done?"line-through":"none" }}/>
+          <button onClick={()=>remove(item.id)} style={{ background:"none",border:"none",color:J.muted,cursor:"pointer",fontSize:12,opacity:.5 }}>✕</button>
+        </div>
+      ))}
+      <div style={{ display:"flex",gap:6,marginTop:2 }}>
+        <input ref={ref} value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()} placeholder="+ add task..." style={{ flex:1,background:"transparent",border:"none",borderBottom:`1px dashed ${color}44`,padding:"3px 4px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:12,outline:"none" }}/>
+        <button onClick={add} style={{ background:"transparent",border:`1px solid ${color}55`,borderRadius:6,padding:"2px 8px",color,fontFamily:"'Fredoka One',cursive",fontSize:11,cursor:"pointer" }}>+</button>
+      </div>
+    </div>
+  );
+}
+
+// ── MONTHLY ──────────────────────────────────────────────────────────────────
+function MonthlyView({ data, year, month, setYear, setMonth }) {
+  const {get,set}=data;
+  const dim=getDaysInMonth(year,month),fd=getFirstDay(year,month);
+  const today=new Date(),isToday=d=>today.getFullYear()===year&&today.getMonth()===month&&today.getDate()===d;
+  const [sel,setSel]=useState(null),[ed,setEd]=useState("");
+  const nk=d=>`mon-${year}-${month}-${d}`;
+  const open=d=>{setSel(d);setEd(get(nk(d)));};
+  const save=()=>{set(nk(sel),ed);setSel(null);};
+  const cells=[];
+  for(let i=0;i<fd;i++)cells.push(null);
+  for(let d=1;d<=dim;d++)cells.push(d);
+  return (
+    <div>
+      <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:24 }}>
+        <GlowBtn color={J.purple} small onClick={()=>month===0?(setMonth(11),setYear(y=>y-1)):setMonth(m=>m-1)}>← Prev</GlowBtn>
+        <div style={{ fontFamily:"'Pacifico',cursive",fontSize:28,background:`linear-gradient(135deg,${J.pink},${J.purple},${J.blue})`,WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",filter:`drop-shadow(0 0 16px ${J.purple}55)` }}>{MONTHS[month]} {year}</div>
+        <GlowBtn color={J.blue} small onClick={()=>month===11?(setMonth(0),setYear(y=>y+1)):setMonth(m=>m+1)}>Next →</GlowBtn>
+      </div>
+      <div style={{ display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:6 }}>
+        {DAYS.map((d,i)=><div key={d} style={{ textAlign:"center",fontFamily:"'Fredoka One',cursive",fontSize:13,color:DAY_COLORS[i],padding:"4px 0",textShadow:`0 0 8px ${DAY_COLORS[i]}66` }}>{d}</div>)}
+      </div>
+      <div style={{ display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:5 }}>
+        {cells.map((d,i)=>{
+          if(!d)return <div key={`e${i}`}/>;
+          const dow=(fd+d-1)%7,col=DAY_COLORS[dow],tod=isToday(d),note=get(nk(d));
+          return (
+            <div key={d} onClick={()=>open(d)}
+              style={{ background:tod?col+"22":J.cardMid+"EE",border:`2px solid ${tod?col:J.border}`,borderRadius:12,minHeight:76,padding:"8px 8px 6px",cursor:"pointer",transition:"all .2s",boxShadow:tod?`0 0 16px ${col}66`:"none",backdropFilter:"blur(4px)" }}
+              onMouseEnter={e=>{e.currentTarget.style.borderColor=col;e.currentTarget.style.boxShadow=`0 0 12px ${col}44`;}}
+              onMouseLeave={e=>{e.currentTarget.style.borderColor=tod?col:J.border;e.currentTarget.style.boxShadow=tod?`0 0 16px ${col}66`:"none";}}>
+              <div style={{ fontFamily:"'Fredoka One',cursive",fontSize:15,color:tod?col:J.text,marginBottom:3,textShadow:tod?`0 0 8px ${col}`:"none" }}>{d}{tod&&<span style={{ fontSize:9,marginLeft:4,color:col }}>today</span>}</div>
+              {note&&<div style={{ fontSize:10,color:J.muted,lineHeight:1.4,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical" }}>{note}</div>}
+            </div>
+          );
+        })}
+      </div>
+      {sel&&(
+        <div style={{ position:"fixed",inset:0,background:"#000000CC",display:"flex",alignItems:"center",justifyContent:"center",zIndex:999,padding:24 }} onClick={save}>
+          <div onClick={e=>e.stopPropagation()} style={{ background:J.card,border:`2px solid ${J.purple}`,borderRadius:20,padding:28,width:"100%",maxWidth:420,boxShadow:`0 0 50px ${J.purple}55`,backdropFilter:"blur(12px)" }}>
+            <div style={{ fontFamily:"'Pacifico',cursive",fontSize:20,color:J.purple,marginBottom:4,textShadow:`0 0 15px ${J.purple}` }}>{MONTHS[month]} {sel}</div>
+            <div style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:J.muted,marginBottom:14,letterSpacing:2 }}>ADD NOTE · APPOINTMENT · BIRTHDAY</div>
+            <textarea value={ed} onChange={e=>setEd(e.target.value)} autoFocus placeholder="e.g. Doctor 2pm, Lily's birthday 🎂..."
+              style={{ width:"100%",minHeight:100,background:J.cardLt,border:`1.5px solid ${J.purple}55`,borderRadius:12,padding:"12px 14px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:14,outline:"none",resize:"none",boxSizing:"border-box" }}/>
+            <div style={{ display:"flex",gap:10,marginTop:14,justifyContent:"flex-end" }}>
+              <GlowBtn color={J.muted} small onClick={()=>setSel(null)}>Cancel</GlowBtn>
+              <GlowBtn color={J.purple} small onClick={save}>Save ✓</GlowBtn>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── WEEKLY ───────────────────────────────────────────────────────────────────
+function WeeklyView({ data, weekOffset, setWeekOffset, onDayClick }) {
+  const {get,set,getJ,setJ}=data;
+  const weekDates = getWeekDates(weekOffset);
+  const today=new Date(); today.setHours(0,0,0,0);
+  const lh=28;
+
+  // header: "Mar 10 – Mar 16, 2026"
+  const start=weekDates[0], end=weekDates[6];
+  const sameYear=start.getFullYear()===end.getFullYear();
+  const sameMonth=start.getMonth()===end.getMonth();
+  const headerLabel = sameMonth
+    ? `${MONTHS[start.getMonth()]} ${start.getDate()}–${end.getDate()}, ${start.getFullYear()}`
+    : `${fmtShort(start)} – ${fmtShort(end)}, ${end.getFullYear()}`;
+
+  // backlog
+  const bl=getJ("backlog-items",[]),setBl=a=>setJ("backlog-items",a);
+  const [ni,setNi]=useState(""),[nd,setNd]=useState("");
+  const iref=useRef();
+  const addI=()=>{ const t=ni.trim();if(!t)return;setBl([...bl,{id:Date.now(),text:t,duration:nd.trim(),done:false}]);setNi("");setNd("");iref.current && ref.current.focus(); };
+  const togI=id=>setBl(bl.map(i=>i.id===id?{...i,done:!i.done}:i));
+  const remI=id=>setBl(bl.filter(i=>i.id!==id));
+  const active=bl.filter(i=>!i.done),done=bl.filter(i=>i.done);
+
+  const DayBox=({date, di})=>{
+    const col=DAY_COLORS[di], tod=isSameDay(date,today);
+    const dk=`wk-day-${dateKey(date)}`;
+    return(
+      <div style={{ display:"flex",flexDirection:"column" }}>
+        <div onClick={()=>onDayClick(date)}
+          style={{ background:`linear-gradient(135deg,${col}28,${col}0A)`,border:`2px solid ${col}`,borderBottom:"none",borderRadius:"12px 12px 0 0",padding:"10px 14px 8px",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"space-between",boxShadow:`inset 0 1px 0 ${col}33` }}>
+          <span style={{ fontFamily:"'Fredoka One',cursive",fontSize:13,color:col,letterSpacing:2,textTransform:"uppercase",textShadow:`0 0 10px ${col}88` }}>
+            {DAYS[di]}
+            {tod&&<span style={{ fontSize:10,marginLeft:6,color:J.pink,background:J.pink+"22",borderRadius:50,padding:"1px 7px" }}>today ✨</span>}
+          </span>
+          <span style={{ fontFamily:"'Pacifico',cursive",fontSize:18,color:tod?col:J.text,textShadow:tod?`0 0 10px ${col}`:""  }}>
+            {date.getDate()}
+          </span>
+          <span style={{ fontFamily:"'Nunito',sans-serif",fontSize:9,color:col+"77" }}>
+            {MONTHS[date.getMonth()].slice(0,3)}
+          </span>
+        </div>
+        <div style={{ position:"relative",border:`2px solid ${col}`,borderTop:`1px solid ${col}33`,borderRadius:"0 0 12px 12px",overflow:"hidden",background:J.cardMid+"EE",backdropFilter:"blur(4px)" }}>
+          <div style={{ position:"absolute",inset:0,backgroundImage:`repeating-linear-gradient(to bottom,transparent,transparent ${lh-1}px,${col}18 ${lh-1}px,${col}18 ${lh}px)`,pointerEvents:"none",zIndex:1 }}/>
+          <textarea value={get(dk)} onChange={e=>set(dk,e.target.value)} placeholder={"loose plan\n─ …\n─ …"}
+            style={{ position:"relative",zIndex:2,width:"100%",height:168,background:"transparent",border:"none",padding:"8px 12px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:13,lineHeight:`${lh}px`,outline:"none",resize:"none",boxSizing:"border-box" }}/>
+        </div>
+      </div>
+    );
+  };
+
+  return(
+    <div style={{ display:"flex",flexDirection:"column",gap:20 }}>
+      {/* Nav */}
+      <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between" }}>
+        <GlowBtn color={J.purple} small onClick={()=>setWeekOffset(o=>o-1)}>← Prev Week</GlowBtn>
+        <div style={{ textAlign:"center" }}>
+          <div style={{ fontFamily:"'Pacifico',cursive",fontSize:22,color:J.pink,textShadow:`0 0 20px ${J.pink}66` }}>{headerLabel}</div>
+          {weekOffset===0&&<div style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:J.teal,letterSpacing:2,marginTop:2 }}>THIS WEEK ✦</div>}
+          {weekOffset!==0&&<div onClick={()=>setWeekOffset(0)} style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:J.muted,letterSpacing:1,marginTop:2,cursor:"pointer",textDecoration:"underline" }}>jump to this week</div>}
+        </div>
+        <GlowBtn color={J.blue} small onClick={()=>setWeekOffset(o=>o+1)}>Next Week →</GlowBtn>
+      </div>
+
+      {/* Running backlog */}
+      <Card accent={J.teal} style={{ padding:"16px 18px" }}>
+        <Label color={J.teal}>📋 Running List — things to do (figure out when later)</Label>
+        <div style={{ fontFamily:"'Nunito',sans-serif",fontSize:12,color:J.muted,marginBottom:12 }}>Unchecked items carry over every week. Add how long it'll take so you can slot it in!</div>
+        <div style={{ display:"flex",gap:8,marginBottom:14,flexWrap:"wrap" }}>
+          <input ref={iref} value={ni} onChange={e=>setNi(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addI()} placeholder="What needs doing?"
+            style={{ flex:"1 1 180px",background:J.cardLt,border:`1.5px solid ${J.teal}55`,borderRadius:10,padding:"8px 12px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:13,outline:"none" }}
+            onFocus={e=>e.target.style.borderColor=J.teal} onBlur={e=>e.target.style.borderColor=J.teal+"55"}/>
+          <input value={nd} onChange={e=>setNd(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addI()} placeholder="⏱ how long? (1hr)"
+            style={{ flex:"0 1 130px",background:J.cardLt,border:`1.5px solid ${J.teal}33`,borderRadius:10,padding:"8px 12px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:13,outline:"none" }}
+            onFocus={e=>e.target.style.borderColor=J.teal} onBlur={e=>e.target.style.borderColor=J.teal+"33"}/>
+          <GlowBtn color={J.teal} small onClick={addI}>+ Add</GlowBtn>
+        </div>
+        {active.length===0&&<div style={{ fontFamily:"'Nunito',sans-serif",fontSize:13,color:J.muted,fontStyle:"italic",marginBottom:4 }}>Nothing yet — add something above!</div>}
+        <div style={{ display:"flex",flexDirection:"column",gap:6 }}>
+          {active.map(item=>(
+            <div key={item.id} style={{ display:"flex",alignItems:"center",gap:10,background:J.cardMid,border:`1.5px solid ${J.teal}33`,borderRadius:10,padding:"8px 12px" }}>
+              <div onClick={()=>togI(item.id)} style={{ width:20,height:20,borderRadius:"50%",border:`2.5px solid ${J.teal}`,background:"transparent",flexShrink:0,cursor:"pointer",transition:"all .15s",display:"flex",alignItems:"center",justifyContent:"center" }}
+                onMouseEnter={e=>e.currentTarget.style.background=J.teal+"44"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}/>
+              <span style={{ flex:1,fontFamily:"'Nunito',sans-serif",fontSize:14,color:J.text }}>{item.text}</span>
+              {item.duration&&<span style={{ fontFamily:"'Fredoka One',cursive",fontSize:12,color:J.teal,background:J.teal+"18",border:`1px solid ${J.teal}44`,borderRadius:50,padding:"2px 10px",whiteSpace:"nowrap" }}>⏱ {item.duration}</span>}
+              <button onClick={()=>remI(item.id)} style={{ background:"none",border:"none",color:J.muted,cursor:"pointer",fontSize:14,opacity:.6 }}>✕</button>
+            </div>
+          ))}
+        </div>
+        {done.length>0&&(
+          <details style={{ marginTop:10 }}>
+            <summary style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:J.muted,cursor:"pointer",letterSpacing:1 }}>✓ {done.length} done (tap to see)</summary>
+            <div style={{ display:"flex",flexDirection:"column",gap:5,marginTop:8 }}>
+              {done.map(item=>(
+                <div key={item.id} style={{ display:"flex",alignItems:"center",gap:10,background:J.cardMid,borderRadius:10,padding:"7px 12px",opacity:.4 }}>
+                  <div onClick={()=>togI(item.id)} style={{ width:20,height:20,borderRadius:"50%",border:`2.5px solid ${J.green}`,background:J.green,flexShrink:0,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,color:J.dark }}>✓</div>
+                  <span style={{ flex:1,fontFamily:"'Nunito',sans-serif",fontSize:13,color:J.muted,textDecoration:"line-through" }}>{item.text}</span>
+                  {item.duration&&<span style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:J.muted }}>⏱ {item.duration}</span>}
+                  <button onClick={()=>remI(item.id)} style={{ background:"none",border:"none",color:J.muted,cursor:"pointer",fontSize:13 }}>✕</button>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+      </Card>
+
+      {/* Row 1: Mon Tue Wed */}
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12 }}>
+        {weekDates.slice(0,3).map((date,i)=><DayBox key={i} date={date} di={i}/>)}
+      </div>
+      {/* Row 2: Thu Fri Sat */}
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12 }}>
+        {weekDates.slice(3,6).map((date,i)=><DayBox key={i+3} date={date} di={i+3}/>)}
+      </div>
+      {/* Row 3: Sun + Weekly Notes */}
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 2fr",gap:12 }}>
+        <DayBox date={weekDates[6]} di={6}/>
+        <div style={{ display:"flex",flexDirection:"column" }}>
+          <div style={{ background:`linear-gradient(135deg,${J.pink}28,${J.pink}0A)`,border:`2px solid ${J.pink}`,borderBottom:"none",borderRadius:"12px 12px 0 0",padding:"10px 14px 8px" }}>
+            <span style={{ fontFamily:"'Fredoka One',cursive",fontSize:14,color:J.pink,letterSpacing:2,textTransform:"uppercase",textShadow:`0 0 10px ${J.pink}88` }}>📝 Weekly Notes</span>
+          </div>
+          <div style={{ position:"relative",border:`2px solid ${J.pink}`,borderTop:`1px solid ${J.pink}33`,borderRadius:"0 0 12px 12px",overflow:"hidden",background:J.cardMid+"EE",flex:1,backdropFilter:"blur(4px)" }}>
+            <div style={{ position:"absolute",inset:0,backgroundImage:`repeating-linear-gradient(to bottom,transparent,transparent 27px,${J.pink}18 27px,${J.pink}18 28px)`,pointerEvents:"none",zIndex:1 }}/>
+            <textarea value={get(`wk-notes-offset-${weekOffset}`)} onChange={e=>set(`wk-notes-offset-${weekOffset}`,e.target.value)} placeholder={"reminders, ideas, things to remember..."}
+              style={{ position:"relative",zIndex:2,width:"100%",height:"100%",minHeight:168,background:"transparent",border:"none",padding:"8px 12px",color:J.text,fontFamily:"'Nunito',sans-serif",fontSize:13,lineHeight:"28px",outline:"none",resize:"none",boxSizing:"border-box" }}/>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── DAILY ────────────────────────────────────────────────────────────────────
+function DailyView({ data, date, onBack }) {
+  const {get,set,getJ,setJ}=data;
+  const dk=dateKey(date);
+  const base=`daily-${dk}`, f=k=>`${base}-${k}`;
+  const di=(date.getDay()+6)%7; // 0=Mon
+  const accent=DAY_COLORS[di];
+  const today=new Date(); today.setHours(0,0,0,0);
+  const isToday_=isSameDay(date,today);
+
+  const pri=getJ(f("pri"),[]),setPri=a=>setJ(f("pri"),a);
+  const addP=()=>setPri([...pri,{id:Date.now(),text:"",done:false}]);
+  const togP=id=>setPri(pri.map(p=>p.id===id?{...p,done:!p.done}:p));
+  const updP=(id,v)=>setPri(pri.map(p=>p.id===id?{...p,text:v}:p));
+  const remP=id=>setPri(pri.filter(p=>p.id!==id));
+  const gbi=b=>getJ(f(`${b}-items`),[]);
+  const sbi=(b,a)=>setJ(f(`${b}-items`),a);
+  const water=parseInt(get(f("water"))||"0"),setWater=n=>set(f("water"),String(n));
+  const MEALS=[{key:"breakfast",label:"Breakfast",emoji:"🍳"},{key:"lunch",label:"Lunch",emoji:"🥗"},{key:"dinner",label:"Dinner",emoji:"🍽️"},{key:"snack",label:"Snack",emoji:"🍎"},{key:"dessert",label:"Dessert",emoji:"🍰"}];
+
+  return(
+    <div>
+      <div style={{ display:"flex",alignItems:"center",gap:16,marginBottom:24 }}>
+        <GlowBtn color={J.muted} small onClick={onBack}>← Back</GlowBtn>
+        <div style={{ fontFamily:"'Pacifico',cursive",fontSize:26,color:accent,textShadow:`0 0 25px ${accent}88` }}>
+          {DAYS_FULL[di]}, {MONTHS[date.getMonth()]} {date.getDate()}, {date.getFullYear()}
+          {isToday_&&<span style={{ fontSize:14,marginLeft:10,color:J.pink,textShadow:`0 0 10px ${J.pink}` }}> ✨ today</span>}
+        </div>
+      </div>
+      <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:18 }}>
+        <div style={{ display:"flex",flexDirection:"column",gap:18 }}>
+          <Card accent={accent}>
+            <Label color={accent}>🎯 Top Priorities</Label>
+            <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
+              {pri.map(p=>(
+                <div key={p.id} style={{ display:"flex",alignItems:"center",gap:8 }}>
+                  <div onClick={()=>togP(p.id)} style={{ width:22,height:22,borderRadius:"50%",border:`2.5px solid ${accent}`,background:p.done?accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,flexShrink:0,cursor:"pointer",boxShadow:p.done?`0 0 12px ${accent}`:"none",transition:"all .2s",color:J.dark }}>{p.done&&"✓"}</div>
+                  <input value={p.text} onChange={e=>updP(p.id,e.target.value)} placeholder={`Priority ${pri.indexOf(p)+1}...`}
+                    style={{ flex:1,background:J.cardLt,border:`1.5px solid ${p.done?accent+"55":J.border}`,borderRadius:8,padding:"7px 10px",color:p.done?J.muted:J.text,textDecoration:p.done?"line-through":"none",fontFamily:"'Nunito',sans-serif",fontSize:14,outline:"none" }}/>
+                  <button onClick={()=>remP(p.id)} style={{ background:"none",border:"none",color:J.muted,cursor:"pointer",fontSize:14 }}>✕</button>
+                </div>
+              ))}
+              {pri.length<6&&<button onClick={addP} style={{ background:"transparent",border:`1.5px dashed ${accent}55`,borderRadius:8,padding:"7px",color:accent,fontFamily:"'Fredoka One',cursive",fontSize:13,cursor:"pointer" }}>+ Add priority</button>}
+            </div>
+          </Card>
+          <Card accent={J.blue}>
+            <Label color={J.blue}>🌊 Day Flow</Label>
+            <div style={{ display:"flex",flexDirection:"column",gap:14 }}>
+              {FLOW_BLOCKS.map(block=>(
+                <div key={block.id} style={{ background:J.cardMid+"CC",border:`1.5px solid ${block.color}33`,borderRadius:12,padding:"12px 14px" }}>
+                  <div style={{ display:"flex",alignItems:"baseline",gap:8,marginBottom:10 }}>
+                    <span style={{ fontFamily:"'Fredoka One',cursive",fontSize:15,color:block.color,textShadow:`0 0 8px ${block.color}55` }}>{block.label}</span>
+                    <span style={{ fontFamily:"'Nunito',sans-serif",fontSize:11,color:J.muted }}>{block.sub}</span>
+                  </div>
+                  <div style={{ marginBottom:10 }}>
+                    <div style={{ fontFamily:"'Fredoka One',cursive",fontSize:10,color:block.color+"aa",letterSpacing:2,marginBottom:6 }}>TASKS</div>
+                    <FlowChecklist items={gbi(block.id)} setItems={a=>sbi(block.id,a)} color={block.color}/>
+                  </div>
+                  <div>
+                    <div style={{ fontFamily:"'Fredoka One',cursive",fontSize:10,color:block.color+"aa",letterSpacing:2,marginBottom:6 }}>EVENTS & NOTES</div>
+                    <Textarea value={get(f(`${block.id}-notes`))} onChange={v=>set(f(`${block.id}-notes`),v)} placeholder="appointments, errands, things happening..." minH={50} color={block.color}/>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+        <div style={{ display:"flex",flexDirection:"column",gap:18 }}>
+          <Card accent={J.green}>
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8 }}>
+              <Label color={J.green} style={{ marginBottom:0 }}>🥗 Today's Meals</Label>
+              <span style={{ fontFamily:"'Fredoka One',cursive",fontSize:10,color:J.muted,letterSpacing:1 }}>edit in Meals tab</span>
+            </div>
+            <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
+              {MEALS.map(m=>{
+                const val = get(`meal-plan-${dk}-${m.key}`);
+                return (
+                  <div key={m.key} style={{ display:"flex",gap:10,alignItems:"flex-start",background:J.cardMid+"CC",borderRadius:10,padding:"9px 12px",border:`1.5px solid ${val?J.green+"55":J.border}` }}>
+                    <span style={{ fontSize:16,flexShrink:0,marginTop:1 }}>{m.emoji}</span>
+                    <div style={{ flex:1 }}>
+                      <div style={{ fontFamily:"'Fredoka One',cursive",fontSize:11,color:J.green,letterSpacing:1,marginBottom:2 }}>{m.label.toUpperCase()}</div>
+                      <div style={{ fontFamily:"'Nunito',sans-serif",fontSize:14,color:val?J.text:J.muted,fontStyle:val?"normal":"italic",lineHeight:1.5 }}>{val||"nothing planned yet"}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+          <Card accent={J.teal}>
+            <Label color={J.teal}>💧 Water — 16oz bottles</Label>
+            <div style={{ display:"flex",gap:10,flexWrap:"wrap",justifyContent:"center",padding:"6px 0 2px" }}>
+              {Array.from({length:6}).map((_,i)=>(
+                <WaterBottle key={i} index={i} filled={i<water} color={J.teal} onClick={()=>setWater(water===i+1?i:i+1)}/>
+              ))}
+            </div>
+            <div style={{ fontFamily:"'Nunito',sans-serif",fontSize:12,color:J.teal,marginTop:6,textAlign:"center" }}>
+              {water}/6 bottles {water>=6?"🎉 goal reached!":water>=3?"halfway there! 💪":"let's get hydrated!"}
+            </div>
+          </Card>
+          <Card accent={J.pink} style={{ flex:1 }}>
+            <Label color={J.pink}>🧠 Notes & Brain Dump</Label>
+            <Textarea value={get(f("notes"))} onChange={v=>set(f("notes"),v)} placeholder="thoughts, reminders, random ideas, anything on your mind..." minH={180} color={J.pink}/>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+// ── MEAL PLANNING ─────────────────────────────────────────────────────────────
+const MEAL_POOL_DEFAULT = {
+  breakfast: [
+    "Scrambled eggs & toast","Pancakes","French toast","Overnight oats","Yogurt parfait",
+    "Bagel with cream cheese","Avocado toast","Waffles","Cereal & milk","Egg muffins",
+    "Smoothie bowl","Banana muffins","Biscuits & gravy","Breakfast burritos","Fruit salad",
+    "Fried eggs & bacon","Cinnamon rolls","Oatmeal with fruit","Breakfast sandwiches","Hash browns & eggs",
+  ],
+  lunch: [
+    "Grilled cheese sandwich","BLT sandwich","Mac & cheese","Tomato soup & grilled cheese",
+    "Chicken quesadillas","Caesar salad","Turkey wrap","Ham & cheese sandwich","Pasta salad",
+    "Tuna melt","Veggie wrap","Chicken noodle soup","Peanut butter & jelly","Club sandwich",
+    "Caprese salad","Loaded baked potato","Chicken salad sandwich","Cheese quesadilla","Garden salad","Egg salad sandwich",
+  ],
+  dinner: [
+    "Spaghetti & meatballs","Roast chicken & veggies","Beef tacos","Chicken alfredo","Baked salmon",
+    "Homemade pizza","Beef stew","Chicken stir fry with rice","BBQ pulled pork","Lasagna",
+    "Butter chicken with rice","Pork chops & mashed potatoes","Shrimp scampi","Beef burgers","Chicken pot pie",
+    "Stuffed bell peppers","Fish & chips","Honey garlic chicken","Veggie pasta","Teriyaki chicken bowls",
+    "Slow cooker pot roast","Chicken fajitas","Baked ziti","Meatloaf & mashed potatoes","Shrimp fried rice",
+  ],
+  snack: [
+    "Apple slices & peanut butter","Cheese & crackers","Hummus & veggies","Trail mix",
+    "Yogurt with granola","Popcorn","String cheese","Fruit & cottage cheese","Rice cakes",
+    "Peanut butter on celery","Smoothie","Pretzels & dip","Banana & almond butter","Mixed berries",
+  ],
+  dessert: [
+    "Chocolate chip cookies","Brownies","Ice cream","Fruit sorbet","Chocolate mousse",
+    "Strawberry shortcake","Cheesecake","Rice crispy treats","Apple pie","Pudding cups",
+    "Banana bread","Peanut butter cookies","No-bake energy balls","Chocolate covered strawberries","Cupcakes",
+  ],
+};
+
+const MEAL_TYPES = [
+  { id:"breakfast", label:"Breakfast", emoji:"🍳", color:"#FFB347" },
+  { id:"lunch",     label:"Lunch",     emoji:"🥗", color:"#32CD32" },
+  { id:"dinner",    label:"Dinner",    emoji:"🍽️", color:"#FF6B6B" },
+  { id:"snack",     label:"Snack",     emoji:"🍎", color:"#00D4CC" },
+  { id:"dessert",   label:"Dessert",   emoji:"🍰", color:"#FF1F8E" },
+];
+
+const WEEK_DAYS_SHORT = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+function MealView({ data }) {
+  const {get, set, getJ, setJ} = data;
+
+  // pool management
+  const pool    = getJ("meal-pool", MEAL_POOL_DEFAULT);
+  const setPool = p => setJ("meal-pool", p);
+
+  // week offset for meal plan (0 = current week)
+  const [mealWeekOffset, setMealWeekOffset] = useState(0);
+  const weekDates = getWeekDates(mealWeekOffset);
+  const start = weekDates[0], end = weekDates[6];
+  const weekLabel = start.getMonth()===end.getMonth()
+    ? `${MONTHS[start.getMonth()]} ${start.getDate()}–${end.getDate()}, ${start.getFullYear()}`
+    : `${fmtShort(start)} – ${fmtShort(end)}, ${end.getFullYear()}`;
+
+  // spinning state per cell
+  const [spinning, setSpinning] = useState({});
+
+  const mealKey = (dateObj, typeId) => `meal-plan-${dateKey(dateObj)}-${typeId}`;
+  const getMeal  = (dateObj, typeId) => get(mealKey(dateObj, typeId));
+  const setMeal  = (dateObj, typeId, val) => set(mealKey(dateObj, typeId), val);
+
+  const randomize = (dateObj, typeId) => {
+    const options = pool[typeId] || [];
+    if (!options.length) return;
+    const k = mealKey(dateObj, typeId);
+    setSpinning(s => ({...s, [k]: true}));
+    // spin through a few before landing
+    let count = 0;
+    const interval = setInterval(() => {
+      const rand = options[Math.floor(Math.random()*options.length)];
+      set(mealKey(dateObj, typeId), rand);
+      count++;
+      if (count >= 6) {
+        clearInterval(interval);
+        setSpinning(s => ({...s, [k]: false}));
+      }
+    }, 80);
+  };
+
+  // pool editor state
+  const [poolOpen, setPoolOpen] = useState(false);
+  const [editType, setEditType] = useState("breakfast");
+  const [newMeal, setNewMeal]   = useState("");
+  const addToPool = () => {
+    const t = newMeal.trim(); if (!t) return;
+    setPool({...pool, [editType]: [...(pool[editType]||[]), t]});
+    setNewMeal("");
+  };
+  const removeFromPool = (typeId, idx) => {
+    const next = [...(pool[typeId]||[])];
+    next.splice(idx, 1);
+    setPool({...pool, [typeId]: next});
+  };
+
+  // grocery list
+  const groceryItems = getJ("grocery-items", []);
+  const setGrocery   = a => setJ("grocery-items", a);
+  const [newGrocery, setNewGrocery] = useState("");
+  const groceryRef = useRef();
+  const addGrocery = () => {
+    const t = newGrocery.trim(); if (!t) return;
+    setGrocery([...groceryItems, {id:Date.now(), text:t, done:false}]);
+    setNewGrocery(""); groceryRef.current && groceryRef.current.focus();
+  };
+  const toggleGrocery = id => setGrocery(groceryItems.map(i=>i.id===id?{...i,done:!i.done}:i));
+  const removeGrocery = id => setGrocery(groceryItems.filter(i=>i.id!==id));
+  const clearDone = () => setGrocery(groceryItems.filter(i=>!i.done));
+
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
+
+      {/* ── Header row ── */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
+        <div>
+          <div style={{ fontFamily:"'Pacifico',cursive", fontSize:11, color:J.teal, letterSpacing:3, textTransform:"uppercase", marginBottom:4 }}>meal planning</div>
+          <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+            <GlowBtn color={J.purple} small onClick={()=>setMealWeekOffset(o=>o-1)}>← Prev</GlowBtn>
+            <div style={{ textAlign:"center" }}>
+              <div style={{ fontFamily:"'Pacifico',cursive", fontSize:18, color:J.pink, textShadow:`0 0 16px ${J.pink}66` }}>{weekLabel}</div>
+              {mealWeekOffset===0 && <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:10, color:J.teal, letterSpacing:2 }}>THIS WEEK ✦</div>}
+              {mealWeekOffset!==0 && <div onClick={()=>setMealWeekOffset(0)} style={{ fontFamily:"'Fredoka One',cursive", fontSize:10, color:J.muted, cursor:"pointer", textDecoration:"underline" }}>back to this week</div>}
+            </div>
+            <GlowBtn color={J.blue} small onClick={()=>setMealWeekOffset(o=>o+1)}>Next →</GlowBtn>
+          </div>
+        </div>
+        <GlowBtn color={J.teal} small onClick={()=>setPoolOpen(p=>!p)}>
+          {poolOpen ? "✕ Close Meal Pool" : "🍴 Edit Meal Pool"}
+        </GlowBtn>
+      </div>
+
+      {/* ── Meal Pool Editor ── */}
+      {poolOpen && (
+        <div style={{ background:J.card+"EE", border:`2px solid ${J.teal}44`, borderRadius:18, padding:"20px 22px", backdropFilter:"blur(8px)" }}>
+          <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:14, color:J.teal, letterSpacing:2, textTransform:"uppercase", marginBottom:16 }}>🍴 Your Meal Pool</div>
+          <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:12, color:J.muted, marginBottom:14 }}>
+            This is the list the randomizer draws from. Add your family's favourites, remove anything you don't like!
+          </div>
+          {/* Type tabs */}
+          <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:16 }}>
+            {MEAL_TYPES.map(mt=>(
+              <button key={mt.id} onClick={()=>setEditType(mt.id)} style={{ background:editType===mt.id?mt.color+"33":"transparent", border:`2px solid ${mt.color}`, borderRadius:50, padding:"5px 14px", color:mt.color, fontFamily:"'Fredoka One',cursive", fontSize:12, cursor:"pointer", transition:"all .2s", boxShadow:editType===mt.id?`0 0 12px ${mt.color}55`:"none" }}>
+                {mt.emoji} {mt.label}
+              </button>
+            ))}
+          </div>
+          {/* Add input */}
+          <div style={{ display:"flex", gap:8, marginBottom:14 }}>
+            <input value={newMeal} onChange={e=>setNewMeal(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addToPool()}
+              placeholder={`Add a ${editType} idea...`}
+              style={{ flex:1, background:J.cardLt, border:`1.5px solid ${J.teal}55`, borderRadius:10, padding:"8px 12px", color:J.text, fontFamily:"'Nunito',sans-serif", fontSize:13, outline:"none" }}
+              onFocus={e=>e.target.style.borderColor=J.teal} onBlur={e=>e.target.style.borderColor=J.teal+"55"}/>
+            <GlowBtn color={J.teal} small onClick={addToPool}>+ Add</GlowBtn>
+          </div>
+          {/* List */}
+          <div style={{ display:"flex", flexWrap:"wrap", gap:8, maxHeight:180, overflowY:"auto" }}>
+            {(pool[editType]||[]).map((meal,idx)=>(
+              <div key={idx} style={{ display:"flex", alignItems:"center", gap:6, background:J.cardMid, border:`1px solid ${J.teal}33`, borderRadius:50, padding:"4px 12px 4px 14px" }}>
+                <span style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:J.text }}>{meal}</span>
+                <button onClick={()=>removeFromPool(editType,idx)} style={{ background:"none", border:"none", color:J.muted, cursor:"pointer", fontSize:13, lineHeight:1, padding:0, opacity:.6 }}>✕</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Day cards ── */}
+      <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
+
+        {/* Row 1: Mon–Thu, Row 2: Fri–Sun */}
+        {[weekDates.slice(0,4), weekDates.slice(4,7)].map((rowDates, rowIdx)=>(
+        <div key={rowIdx} style={{ display:"grid", gridTemplateColumns:`repeat(${rowDates.length}, 1fr)`, gap:16 }}>
+          {rowDates.map((date, i)=>{
+            const di = rowIdx===0 ? i : i+4;
+            const col = DAY_COLORS[di];
+            const tod = isSameDay(date, today);
+            return (
+              <div key={di} style={{ background:J.card+"EE", border:`2px solid ${col}${tod?"":"44"}`, borderRadius:18, overflow:"hidden", backdropFilter:"blur(8px)", boxShadow:tod?`0 0 20px ${col}44`:"none" }}>
+                {/* Day header */}
+                <div style={{ background:`linear-gradient(135deg,${col}33,${col}11)`, padding:"12px 14px", borderBottom:`1px solid ${col}33`, textAlign:"center" }}>
+                  <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:14, color:col, letterSpacing:2, textTransform:"uppercase", textShadow:`0 0 10px ${col}88` }}>{WEEK_DAYS_SHORT[di]}</div>
+                  <div style={{ fontFamily:"'Pacifico',cursive", fontSize:24, color:tod?col:J.text, textShadow:tod?`0 0 14px ${col}`:"", lineHeight:1.1 }}>{date.getDate()}</div>
+                  <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:11, color:col+"99" }}>{MONTHS[date.getMonth()].slice(0,3)}</div>
+                  {tod && <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:9, color:J.pink, letterSpacing:1, marginTop:2 }}>✨ TODAY</div>}
+                </div>
+                {/* Meal slots */}
+                <div style={{ padding:"10px 10px", display:"flex", flexDirection:"column", gap:10 }}>
+                  {MEAL_TYPES.map(mt=>{
+                    const k = mealKey(date, mt.id);
+                    const val = getMeal(date, mt.id);
+                    const isSpinning = spinning[k];
+                    return (
+                      <div key={mt.id}>
+                        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:4 }}>
+                          <span style={{ fontFamily:"'Fredoka One',cursive", fontSize:11, color:mt.color, letterSpacing:1 }}>{mt.emoji} {mt.label.toUpperCase()}</span>
+                          <button onClick={()=>randomize(date, mt.id)}
+                            style={{ background:isSpinning?mt.color+"33":"transparent", border:`1px solid ${mt.color}55`, borderRadius:50, padding:"2px 8px", color:mt.color, fontFamily:"'Fredoka One',cursive", fontSize:9, cursor:"pointer", transition:"all .15s", boxShadow:isSpinning?`0 0 8px ${mt.color}`:"none", whiteSpace:"nowrap" }}>
+                            {isSpinning?"✨":"🎲"}
+                          </button>
+                        </div>
+                        <textarea
+                          value={val}
+                          onChange={e=>setMeal(date, mt.id, e.target.value)}
+                          placeholder="—"
+                          style={{ width:"100%", background:isSpinning?mt.color+"11":J.cardMid+"CC", border:`1.5px solid ${isSpinning?mt.color:mt.color+"33"}`, borderRadius:8, padding:"7px 9px", color:isSpinning?mt.color:J.text, fontFamily:"'Nunito',sans-serif", fontSize:12, lineHeight:1.5, outline:"none", resize:"none", boxSizing:"border-box", minHeight:56, transition:"all .15s", boxShadow:isSpinning?`0 0 10px ${mt.color}55`:"none" }}
+                          onFocus={e=>{e.target.style.borderColor=mt.color; e.target.style.background=mt.color+"11";}}
+                          onBlur={e=>{e.target.style.borderColor=isSpinning?mt.color:mt.color+"33"; e.target.style.background=J.cardMid+"CC";}}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        ))}
+
+        {/* ── Grocery List ── */}
+        <div style={{ background:J.card+"EE", border:`2px solid ${J.green}44`, borderRadius:18, padding:"22px 26px", backdropFilter:"blur(8px)" }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16 }}>
+            <div style={{ fontFamily:"'Pacifico',cursive", fontSize:20, color:J.green, textShadow:`0 0 14px ${J.green}66` }}>🛒 Grocery List</div>
+            {groceryItems.filter(i=>i.done).length>0 && (
+              <button onClick={clearDone} style={{ background:"transparent", border:`1px solid ${J.muted}44`, borderRadius:50, padding:"3px 10px", color:J.muted, fontFamily:"'Fredoka One',cursive", fontSize:11, cursor:"pointer" }}>
+                clear done
+              </button>
+            )}
+          </div>
+
+          {/* Add item */}
+          <div style={{ display:"flex", gap:8, marginBottom:18, maxWidth:500 }}>
+            <input ref={groceryRef} value={newGrocery} onChange={e=>setNewGrocery(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addGrocery()}
+              placeholder="Add an item..."
+              style={{ flex:1, background:J.cardLt, border:`1.5px solid ${J.green}44`, borderRadius:10, padding:"8px 10px", color:J.text, fontFamily:"'Nunito',sans-serif", fontSize:13, outline:"none" }}
+              onFocus={e=>e.target.style.borderColor=J.green} onBlur={e=>e.target.style.borderColor=J.green+"44"}/>
+            <GlowBtn color={J.green} small onClick={addGrocery}>+</GlowBtn>
+          </div>
+
+          {/* Items */}
+          {groceryItems.length===0 && (
+            <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:J.muted, fontStyle:"italic" }}>Your list is empty — add something above!</div>
+          )}
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+            {groceryItems.filter(i=>!i.done).map(item=>(
+              <div key={item.id} style={{ display:"flex", alignItems:"center", gap:8, background:J.cardMid, borderRadius:10, padding:"8px 12px" }}>
+                <div onClick={()=>toggleGrocery(item.id)} style={{ width:20, height:20, borderRadius:"50%", border:`2.5px solid ${J.green}`, background:"transparent", flexShrink:0, cursor:"pointer", transition:"all .15s", display:"flex", alignItems:"center", justifyContent:"center" }}
+                  onMouseEnter={e=>e.currentTarget.style.background=J.green+"44"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}/>
+                <span style={{ flex:1, fontFamily:"'Nunito',sans-serif", fontSize:14, color:J.text }}>{item.text}</span>
+                <button onClick={()=>removeGrocery(item.id)} style={{ background:"none", border:"none", color:J.muted, cursor:"pointer", fontSize:13, opacity:.5 }}>✕</button>
+              </div>
+            ))}
+            {/* Done items */}
+            {groceryItems.filter(i=>i.done).length>0 && (
+              <div style={{ marginTop:8, paddingTop:8, borderTop:`1px solid ${J.border}`, display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+                {groceryItems.filter(i=>i.done).map(item=>(
+                  <div key={item.id} style={{ display:"flex", alignItems:"center", gap:8, opacity:.4, background:J.cardMid, borderRadius:10, padding:"7px 12px" }}>
+                    <div onClick={()=>toggleGrocery(item.id)} style={{ width:20, height:20, borderRadius:"50%", border:`2.5px solid ${J.green}`, background:J.green, flexShrink:0, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, color:J.dark }}>✓</div>
+                    <span style={{ flex:1, fontFamily:"'Nunito',sans-serif", fontSize:13, color:J.muted, textDecoration:"line-through" }}>{item.text}</span>
+                    <button onClick={()=>removeGrocery(item.id)} style={{ background:"none", border:"none", color:J.muted, cursor:"pointer", fontSize:13 }}>✕</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Totals */}
+          {groceryItems.length>0 && (
+            <div style={{ marginTop:16, paddingTop:12, borderTop:`1px solid ${J.border}`, fontFamily:"'Nunito',sans-serif", fontSize:12, color:J.muted }}>
+              {groceryItems.filter(i=>i.done).length}/{groceryItems.length} items checked off
+              <div style={{ background:J.cardLt, borderRadius:50, height:5, marginTop:5, overflow:"hidden" }}>
+                <div style={{ width:`${(groceryItems.filter(i=>i.done).length/groceryItems.length)*100}%`, height:"100%", background:J.green, borderRadius:50, boxShadow:`0 0 6px ${J.green}`, transition:"width .3s" }}/>
+              </div>
+              {groceryItems.every(i=>i.done) && <div style={{ color:J.green, fontFamily:"'Fredoka One',cursive", fontSize:13, marginTop:6, textAlign:"center" }}>🎉 All done! Great shopping trip!</div>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── USER CONFIG ───────────────────────────────────────────────────────────────
+const USERS = {
+  ashley: {
+    name: "Ashley",
+    password: "Charmed13!",
+    accent:   J.pink,
+    accent2:  J.purple,
+    gradient: `linear-gradient(135deg,${J.pink},${J.purple},${J.blue})`,
+    emoji:    "✨",
+  },
+  marcus: {
+    name: "Marcus",
+    password: "Ash1121!",
+    accent:   "#00C2FF",
+    accent2:  "#00E5A0",
+    gradient: "linear-gradient(135deg,#00C2FF,#00E5A0,#0099FF)",
+    emoji:    "⚡",
+  },
+};
+
+// Marcus accent colors as constants
+const M = {
+  blue:  "#00C2FF",
+  green: "#00E5A0",
+  teal:  "#00FFD1",
+  navy:  "#0055AA",
+};
+
+// ── LOGIN SCREEN ──────────────────────────────────────────────────────────────
+const LUNA_PIN = "9922";
+
+function LoginScreen({ onLogin }) {
+  const [who, setWho]       = useState(null);
+  const [pw, setPw]         = useState("");
+  const [pin, setPin]       = useState("");
+  const [error, setError]   = useState("");
+  const [showPw, setShowPw] = useState(false);
+
+  const tryLogin = () => {
+    if (!who) return;
+    if (who === "luna") {
+      if (pin === LUNA_PIN) { window.location.href = "luna.html"; }
+      else { setError("Oops! Try again 🌙"); setPin(""); }
+      return;
+    }
+    if (pw === USERS[who].password) {
+      onLogin(who);
+    } else {
+      setError("Wrong password — try again! 🙈");
+      setPw("");
+    }
+  };
+
+  const addPin = (n) => {
+    if (pin.length >= 4) return;
+    const next = pin + n;
+    setPin(next);
+    setError("");
+    if (next.length === 4) {
+      setTimeout(() => {
+        if (next === LUNA_PIN) { window.location.href = "luna.html"; }
+        else { setError("Oops! Try again 🌙"); setPin(""); }
+      }, 200);
+    }
+  };
+
+  return (
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", position:"relative", padding:24 }}>
+      <GalaxyBackground/>
+      <div style={{ position:"relative", zIndex:1, width:"100%", maxWidth:420, display:"flex", flexDirection:"column", alignItems:"center", gap:28 }}>
+
+        {/* Title */}
+        <div style={{ textAlign:"center" }}>
+          <div style={{ fontFamily:"'Pacifico',cursive", fontSize:36, background:`linear-gradient(135deg,${J.pink},${J.purple},${M.blue},${M.green})`, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", filter:`drop-shadow(0 0 24px ${J.purple}66)`, marginBottom:6 }}>
+            ✦ Brush Family Planner ✦
+          </div>
+          <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:14, color:J.muted }}>Who's planning today?</div>
+        </div>
+
+        {/* Person picker */}
+        <div style={{ display:"flex", gap:12, width:"100%" }}>
+          {Object.entries(USERS).map(([id, u])=>(
+            <button key={id} onClick={()=>{ setWho(id); setError(""); setPw(""); setPin(""); }}
+              style={{ flex:1, background:who===id?u.accent+"22":"transparent", border:`2px solid ${who===id?u.accent:J.border}`, borderRadius:18, padding:"16px 10px", cursor:"pointer", transition:"all .2s", boxShadow:who===id?`0 0 24px ${u.accent}55`:"none", display:"flex", flexDirection:"column", alignItems:"center", gap:6 }}>
+              <div style={{ fontSize:32 }}>{u.emoji}</div>
+              <div style={{ fontFamily:"'Pacifico',cursive", fontSize:17, color:who===id?u.accent:J.text }}>{u.name}</div>
+            </button>
+          ))}
+          {/* Luna button */}
+          <button onClick={()=>{ setWho("luna"); setError(""); setPw(""); setPin(""); }}
+            style={{ flex:1, background:who==="luna"?"#FFB30022":"transparent", border:`2px solid ${who==="luna"?"#FFB300":J.border}`, borderRadius:18, padding:"16px 10px", cursor:"pointer", transition:"all .2s", boxShadow:who==="luna"?"0 0 24px #FFB30055":"none", display:"flex", flexDirection:"column", alignItems:"center", gap:6 }}>
+            <div style={{ fontSize:32 }}>🌙</div>
+            <div style={{ fontFamily:"'Pacifico',cursive", fontSize:17, color:who==="luna"?"#FFB300":J.text }}>Luna</div>
+          </button>
+        </div>
+
+        {/* Password / PIN input */}
+        {who && who !== "luna" && (
+          <div style={{ width:"100%", display:"flex", flexDirection:"column", gap:12 }}>
+            <div style={{ position:"relative" }}>
+              <input
+                type={showPw?"text":"password"}
+                value={pw}
+                onChange={e=>{ setPw(e.target.value); setError(""); }}
+                onKeyDown={e=>e.key==="Enter"&&tryLogin()}
+                placeholder={USERS[who].name+"'s password..."}
+                autoFocus
+                style={{ width:"100%", background:J.cardLt, border:"2px solid "+USERS[who].accent+"55", borderRadius:12, padding:"14px 46px 14px 16px", color:J.text, fontFamily:"'Nunito',sans-serif", fontSize:16, outline:"none", boxSizing:"border-box", transition:"border-color .2s" }}
+                onFocus={e=>e.target.style.borderColor=USERS[who].accent}
+                onBlur={e=>e.target.style.borderColor=USERS[who].accent+"55"}
+              />
+              <button onClick={()=>setShowPw(s=>!s)} style={{ position:"absolute", right:12, top:"50%", transform:"translateY(-50%)", background:"none", border:"none", color:J.muted, cursor:"pointer", fontSize:16 }}>
+                {showPw?"🙈":"👁️"}
+              </button>
+            </div>
+            {error && <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:"#FF6B6B", textAlign:"center" }}>{error}</div>}
+            <button onClick={tryLogin}
+              style={{ background:USERS[who].gradient, border:"none", borderRadius:12, padding:"14px", color:"#fff", fontFamily:"'Pacifico',cursive", fontSize:18, cursor:"pointer", boxShadow:"0 0 24px "+USERS[who].accent+"55", transition:"all .2s" }}>
+              Let's go! {USERS[who].emoji}
+            </button>
+          </div>
+        )}
+
+        {/* Luna PIN pad */}
+        {who === "luna" && (
+          <div style={{ width:"100%", display:"flex", flexDirection:"column", alignItems:"center", gap:14 }}>
+            <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:"#FFB300" }}>Enter your secret code 🌙</div>
+            {/* PIN dots */}
+            <div style={{ display:"flex", gap:12 }}>
+              {[0,1,2,3].map(i=>(
+                <div key={i} style={{ width:18, height:18, borderRadius:"50%", background:i<pin.length?"#FFB300":J.cardLt, border:"2px solid #FFB300", boxShadow:i<pin.length?"0 0 10px #FFB30088":"none", transition:"all .2s" }}/>
+              ))}
+            </div>
+            {/* PIN pad */}
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:10, width:220 }}>
+              {[1,2,3,4,5,6,7,8,9].map(n=>(
+                <button key={n} onClick={()=>addPin(String(n))}
+                  style={{ background:J.cardLt, border:"2px solid #FFB30055", borderRadius:14, padding:"14px 0", fontFamily:"'Pacifico',cursive", fontSize:22, color:"#FFB300", cursor:"pointer", transition:"all .15s", boxShadow:"0 2px 8px #00000044" }}
+                  onMouseEnter={e=>e.target.style.background="#FFB30022"}
+                  onMouseLeave={e=>e.target.style.background=J.cardLt}>
+                  {n}
+                </button>
+              ))}
+              <div/>
+              <button onClick={()=>addPin("0")}
+                style={{ background:J.cardLt, border:"2px solid #FFB30055", borderRadius:14, padding:"14px 0", fontFamily:"'Pacifico',cursive", fontSize:22, color:"#FFB300", cursor:"pointer", transition:"all .15s" }}
+                onMouseEnter={e=>e.target.style.background="#FFB30022"}
+                onMouseLeave={e=>e.target.style.background=J.cardLt}>0</button>
+              <button onClick={()=>setPin(p=>p.slice(0,-1))}
+                style={{ background:J.cardLt, border:"2px solid "+J.border, borderRadius:14, padding:"14px 0", fontFamily:"'Fredoka One',cursive", fontSize:18, color:J.muted, cursor:"pointer" }}>⌫</button>
+            </div>
+            {error && <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:"#FF6B6B" }}>{error}</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── ICS PARSER ────────────────────────────────────────────────────────────────
+function parseICS(text) {
+  const events = [];
+  const lines = text.split('\n').map(function(l){ return l.charAt(0)===' '?l.slice(1):l; });
+  let ev = null;
+  for (let _li = 0; _li < lines.length; _li++) {
+    const line = lines[_li];
+    if (line.startsWith('BEGIN:VEVENT')) { ev = {}; }
+    else if (line.startsWith('END:VEVENT') && ev) {
+      if (ev.summary && ev.start) events.push(ev);
+      ev = null;
+    } else if (ev) {
+      if (line.startsWith('SUMMARY:'))       ev.summary = line.slice(8).trim();
+      else if (line.startsWith('DTSTART'))   ev.start   = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('DTEND'))     ev.end     = line.split(':').slice(1).join(':').trim();
+      else if (line.startsWith('DESCRIPTION:')) ev.desc = line.slice(12).trim();
+      else if (line.startsWith('LOCATION:')) ev.location = line.slice(9).trim();
+    }
+  }
+  return events;
+}
+
+function icsDateToObj(dtStr) {
+  // ICS timestamps are UTC - convert to US Central (UTC-6 CST / UTC-5 CDT)
+  // Use JS Date to handle the offset and day-boundary shifts correctly
+  if (!dtStr.includes('T')) {
+    // All-day event, no time component
+    var clean = dtStr.slice(0,8);
+    return {
+      year:  parseInt(clean.slice(0,4)),
+      month: parseInt(clean.slice(4,6))-1,
+      day:   parseInt(clean.slice(6,8)),
+      time:  '',
+    };
+  }
+  // Parse as UTC date
+  var s = dtStr.split('T').join('').split('Z').join('');
+  var yr = parseInt(s.slice(0,4));
+  var mo = parseInt(s.slice(4,6))-1;
+  var dy = parseInt(s.slice(6,8));
+  var hr = parseInt(s.slice(8,10));
+  var mn = parseInt(s.slice(10,12));
+  var utc = new Date(Date.UTC(yr, mo, dy, hr, mn, 0));
+  // Convert to Central time
+  var local = new Date(utc.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  return {
+    year:  local.getFullYear(),
+    month: local.getMonth(),
+    day:   local.getDate(),
+    time:  local.getHours().toString().padStart(2,'0') + ':' + local.getMinutes().toString().padStart(2,'0'),
+  };
+}
+
+function formatTime(t) {
+  if (!t) return '';
+  const [h,m] = t.split(':').map(Number);
+  const ampm = h>=12?'pm':'am';
+  const hr = h%12||12;
+  return m===0 ? `${hr}${ampm}` : `${hr}:${m.toString().padStart(2,'0')}${ampm}`;
+}
+
+// ── FAMILY CALENDAR ───────────────────────────────────────────────────────────
+const MARCUS_ICS_URL = "https://calendar.google.com/calendar/ical/mbrush.ltd%40gmail.com/private-67eb6be221fdc4fd1c6824836d335cb8/basic.ics";
+const CORS_PROXIES = [
+  "https://corsproxy.io/?",
+  "https://api.allorigins.win/raw?url=",
+];
+
+function fetchICS(url) {
+  function tryProxy(i) {
+    if (i >= CORS_PROXIES.length) return Promise.reject(new Error("All proxies failed"));
+    return fetch(CORS_PROXIES[i] + encodeURIComponent(url))
+      .then(function(r) {
+        if (!r.ok) return tryProxy(i + 1);
+        return r.text().then(function(t) {
+          if (!t.includes("VCALENDAR")) return tryProxy(i + 1);
+          return t;
+        });
+      })
+      .catch(function() { return tryProxy(i + 1); });
+  }
+  return tryProxy(0);
+}
+
+function FamilyCalendar({ data, year, month, setYear, setMonth, currentUser }) {
+  const { get, set } = data;
+  const [filter, setFilter] = useState("all");
+  const [sel, setSel]       = useState(null);
+  const [ed, setEd]         = useState("");
+  const [edTime, setEdTime] = useState("");
+  const [owner, setOwner]   = useState(currentUser);
+  const [gcalEvs, setGcalEvs]   = useState([]);
+  const [gcalStatus, setGcalStatus] = useState("loading"); // loading | ok | error
+
+  const dim    = getDaysInMonth(year, month);
+  const fd     = getFirstDay(year, month);
+  const today  = new Date();
+  const isToday = d => today.getFullYear()===year && today.getMonth()===month && today.getDate()===d;
+
+  // Fetch Marcus's Google Calendar ICS
+  useEffect(() => {
+    setGcalStatus("loading");
+    fetchICS(MARCUS_ICS_URL).then(text => {
+        const parsed = parseICS(text);
+        const mapped = parsed.map(ev => {
+          const d = icsDateToObj(ev.start);
+          return { ...d, text: ev.summary, time: formatTime(d.time), location: ev.location||'', desc: ev.desc||'', owner: "marcus", fromGcal: true };
+        });
+        setGcalEvs(mapped);
+        setGcalStatus("ok");
+      })
+      .catch(() => setGcalStatus("error"));
+  }, []);
+
+  // Merge manual + gcal events for a given day
+  const evKey  = d => `fam-${year}-${month}-${d}`;
+  const getManualEvs = d => { try { return JSON.parse(get(evKey(d)) || "[]"); } catch { return []; } };
+  const setEvs = (d, arr) => set(evKey(d), JSON.stringify(arr));
+
+  const getEvs = d => {
+    const manual = getManualEvs(d);
+    const gcal = gcalEvs.filter(e => e.year===year && e.month===month && e.day===d);
+    return [...manual, ...gcal];
+  };
+
+  const open = d => { setSel(d); setEd(""); setEdTime(""); setOwner(currentUser); };
+
+  const addEv = () => {
+    const t = ed.trim(); if (!t) return;
+    const evs = getManualEvs(sel);
+    setEvs(sel, [...evs, { text: t, time: edTime.trim(), owner }]);
+    setEd(""); setEdTime("");
+  };
+  const removeEv = (d, idx) => {
+    // Only remove manual events (gcal ones can't be deleted from here)
+    const manual = getManualEvs(d);
+    const gcalCount = gcalEvs.filter(e=>e.year===year&&e.month===month&&e.day===d).length;
+    const adjustedIdx = idx - 0; // manual events come first
+    if (adjustedIdx < manual.length) {
+      setEvs(d, manual.filter((_,i)=>i!==adjustedIdx));
+    }
+  };
+
+  const filteredEvs = d => {
+    const evs = getEvs(d);
+    if (filter==="all") return evs;
+    return evs.filter(e => e.owner===filter);
+  };
+
+  const cells = [];
+  for (let i=0; i<fd; i++) cells.push(null);
+  for (let d=1; d<=dim; d++) cells.push(d);
+
+  const ownerColor = o => o==="ashley" ? J.pink : M.blue;
+  const ownerLabel = o => o==="ashley" ? "✨ Ashley" : "⚡ Marcus";
+
+  // Day-of-week for selected day
+  const selDow = sel ? (fd+sel-1)%7 : 0;
+  const selCol = DAY_COLORS[selDow];
+
+  return (
+    <div>
+      {/* Header */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:20, flexWrap:"wrap", gap:12 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <GlowBtn color={J.purple} small onClick={()=>month===0?(setMonth(11),setYear(y=>y-1)):setMonth(m=>m-1)}>← Prev</GlowBtn>
+          <div style={{ fontFamily:"'Pacifico',cursive", fontSize:26, background:`linear-gradient(135deg,${J.pink},${J.purple},${M.blue})`, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>
+            {MONTHS[month]} {year}
+          </div>
+          <GlowBtn color={M.blue} small onClick={()=>month===11?(setMonth(0),setYear(y=>y+1)):setMonth(m=>m+1)}>Next →</GlowBtn>
+        </div>
+        {/* Gcal sync status */}
+        <div style={{ display:"flex", alignItems:"center", gap:6, background:J.cardMid, borderRadius:50, padding:"5px 12px" }}>
+          <div style={{ width:7, height:7, borderRadius:"50%", background:gcalStatus==="ok"?M.green:gcalStatus==="error"?"#FF6B6B":J.orange, boxShadow:`0 0 6px ${gcalStatus==="ok"?M.green:gcalStatus==="error"?"#FF6B6B":J.orange}` }}/>
+          <span style={{ fontFamily:"'Fredoka One',cursive", fontSize:11, color:J.muted }}>
+            {gcalStatus==="ok"?"⚡ Marcus synced":gcalStatus==="error"?"sync failed":"syncing…"}
+          </span>
+        </div>
+        {/* Filter toggle */}
+        <div style={{ display:"flex", gap:6, background:J.cardMid, borderRadius:50, padding:4 }}>
+          {[["all","👨‍👩‍👧 All"],["ashley","✨ Ashley"],["marcus","⚡ Marcus"]].map(([id,label])=>(
+            <button key={id} onClick={()=>setFilter(id)}
+              style={{ background:filter===id?(id==="ashley"?J.pink:id==="marcus"?M.blue:J.purple):"transparent", border:"none", borderRadius:50, padding:"6px 14px", color:filter===id?J.dark:J.muted, fontFamily:"'Fredoka One',cursive", fontSize:12, cursor:"pointer", transition:"all .2s", boxShadow:filter===id?`0 0 12px ${id==="ashley"?J.pink:id==="marcus"?M.blue:J.purple}77`:"none" }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Two-panel layout: calendar left, day detail right */}
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 320px", gap:20, alignItems:"start" }}>
+
+        {/* ── Calendar grid ── */}
+        <div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(7,1fr)", gap:4, marginBottom:6 }}>
+            {DAYS.map((d,i)=><div key={d} style={{ textAlign:"center", fontFamily:"'Fredoka One',cursive", fontSize:13, color:DAY_COLORS[i], padding:"4px 0" }}>{d}</div>)}
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(7,1fr)", gap:5 }}>
+            {cells.map((d,i)=>{
+              if (!d) return <div key={`e${i}`}/>;
+              const dow = (fd+d-1)%7;
+              const col = DAY_COLORS[dow];
+              const tod = isToday(d);
+              const active = sel===d;
+              const evs = filteredEvs(d);
+              const ashEvs = evs.filter(e=>e.owner==="ashley");
+              const marEvs = evs.filter(e=>e.owner==="marcus");
+              return (
+                <div key={d} onClick={()=>open(d)}
+                  style={{ background:active?col+"33":tod?col+"18":J.cardMid+"EE", border:`2px solid ${active||tod?col:J.border}`, borderRadius:12, minHeight:88, padding:"7px 8px 6px", cursor:"pointer", transition:"all .2s", boxShadow:active?`0 0 20px ${col}66`:tod?`0 0 12px ${col}44`:"none", backdropFilter:"blur(4px)" }}
+                  onMouseEnter={e=>{e.currentTarget.style.borderColor=col; e.currentTarget.style.boxShadow=`0 0 12px ${col}44`;}}
+                  onMouseLeave={e=>{e.currentTarget.style.borderColor=active||tod?col:J.border; e.currentTarget.style.boxShadow=active?`0 0 20px ${col}66`:tod?`0 0 12px ${col}44`:"none";}}>
+                  {/* Date number */}
+                  <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:14, color:active||tod?col:J.text, marginBottom:4 }}>
+                    {d}{tod&&<span style={{ fontSize:8, marginLeft:3, color:col }}>today</span>}
+                  </div>
+                  {/* Event chips */}
+                  <div style={{ display:"flex", flexDirection:"column", gap:2 }}>
+                    {evs.slice(0,3).map((ev,ei)=>(
+                      <div key={ei} style={{ display:"flex", alignItems:"center", gap:3, background:ownerColor(ev.owner)+"28", borderLeft:`2.5px solid ${ownerColor(ev.owner)}`, borderRadius:"0 4px 4px 0", padding:"2px 5px" }}>
+                        {ev.time && <span style={{ fontFamily:"'Fredoka One',cursive", fontSize:9, color:ownerColor(ev.owner), flexShrink:0 }}>{ev.time}</span>}
+                        <span style={{ fontSize:10, color:J.text, fontFamily:"'Nunito',sans-serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", flex:1 }}>{ev.text}</span>
+                      </div>
+                    ))}
+                    {evs.length>3 && (
+                      <div style={{ fontSize:9, color:J.muted, fontFamily:"'Fredoka One',cursive", paddingLeft:4 }}>+{evs.length-3} more…</div>
+                    )}
+                  </div>
+                  {/* Dot indicators if no chips shown */}
+                  {evs.length===0 && (ashEvs.length>0||marEvs.length>0) && (
+                    <div style={{ display:"flex", gap:3, marginTop:3 }}>
+                      {ashEvs.length>0 && <div style={{ width:6, height:6, borderRadius:"50%", background:J.pink }}/>}
+                      {marEvs.length>0 && <div style={{ width:6, height:6, borderRadius:"50%", background:M.blue }}/>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {/* Legend */}
+          <div style={{ display:"flex", gap:16, marginTop:14 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}><div style={{ width:10, height:10, borderRadius:"50%", background:J.pink, boxShadow:`0 0 6px ${J.pink}` }}/><span style={{ fontFamily:"'Nunito',sans-serif", fontSize:12, color:J.muted }}>Ashley</span></div>
+            <div style={{ display:"flex", alignItems:"center", gap:6 }}><div style={{ width:10, height:10, borderRadius:"50%", background:M.blue, boxShadow:`0 0 6px ${M.blue}` }}/><span style={{ fontFamily:"'Nunito',sans-serif", fontSize:12, color:J.muted }}>Marcus</span></div>
+          </div>
+        </div>
+
+        {/* ── Day detail panel ── */}
+        <div style={{ background:J.card+"EE", border:`2px solid ${sel?selCol:J.border}44`, borderRadius:18, padding:"20px", backdropFilter:"blur(8px)", position:"sticky", top:120, minHeight:300, transition:"border-color .3s" }}>
+          {!sel ? (
+            <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", height:260, gap:12 }}>
+              <div style={{ fontSize:36 }}>📅</div>
+              <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:14, color:J.muted, textAlign:"center" }}>Click any day to see its events</div>
+            </div>
+          ) : (
+            <>
+              {/* Day header */}
+              <div style={{ marginBottom:16 }}>
+                <div style={{ fontFamily:"'Pacifico',cursive", fontSize:22, color:selCol, textShadow:`0 0 16px ${selCol}66` }}>
+                  {DAYS_FULL[selDow]}, {MONTHS[month]} {sel}
+                </div>
+                {isToday(sel) && <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:11, color:J.pink, letterSpacing:2, marginTop:2 }}>✨ TODAY</div>}
+              </div>
+
+              {/* All events for this day (unfiltered) */}
+              <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:18, maxHeight:280, overflowY:"auto" }}>
+                {getEvs(sel).length===0
+                  ? <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:J.muted, fontStyle:"italic" }}>Nothing planned yet — add something below!</div>
+                  : getEvs(sel).map((ev,i)=>(
+                    <div key={i} style={{ display:"flex", alignItems:"flex-start", gap:10, background:ownerColor(ev.owner)+"18", border:`1.5px solid ${ownerColor(ev.owner)}44`, borderRadius:10, padding:"10px 12px" }}>
+                      <div style={{ width:8, height:8, borderRadius:"50%", background:ownerColor(ev.owner), flexShrink:0, marginTop:4, boxShadow:`0 0 6px ${ownerColor(ev.owner)}` }}/>
+                      <div style={{ flex:1 }}>
+                        {ev.time && <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:11, color:ownerColor(ev.owner), marginBottom:2 }}>🕐 {ev.time}</div>}
+                        <div style={{ fontFamily:"'Nunito',sans-serif", fontSize:14, color:J.text, lineHeight:1.5 }}>{ev.text}</div>
+                        <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:10, color:ownerColor(ev.owner), marginTop:3 }}>{ownerLabel(ev.owner)}</div>
+                      </div>
+                      <button onClick={()=>removeEv(sel,i)} style={{ background:"none", border:"none", color:J.muted, cursor:"pointer", fontSize:14, opacity:.5, flexShrink:0 }}>✕</button>
+                    </div>
+                  ))
+                }
+              </div>
+
+              {/* Add event form */}
+              <div style={{ borderTop:`1px solid ${J.border}`, paddingTop:14 }}>
+                <div style={{ fontFamily:"'Fredoka One',cursive", fontSize:10, color:J.muted, letterSpacing:2, marginBottom:8 }}>ADD EVENT</div>
+                <input value={ed} onChange={e=>setEd(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addEv()}
+                  placeholder="Event name..."
+                  style={{ width:"100%", background:J.cardLt, border:`1.5px solid ${selCol}44`, borderRadius:10, padding:"9px 12px", color:J.text, fontFamily:"'Nunito',sans-serif", fontSize:13, outline:"none", marginBottom:8, boxSizing:"border-box" }}
+                  onFocus={e=>e.target.style.borderColor=selCol} onBlur={e=>e.target.style.borderColor=selCol+"44"}/>
+                <input value={edTime} onChange={e=>setEdTime(e.target.value)}
+                  placeholder="Time (optional, e.g. 2pm)"
+                  style={{ width:"100%", background:J.cardLt, border:`1.5px solid ${selCol}33`, borderRadius:10, padding:"8px 12px", color:J.text, fontFamily:"'Nunito',sans-serif", fontSize:13, outline:"none", marginBottom:10, boxSizing:"border-box" }}/>
+                {/* Owner toggle */}
+                <div style={{ display:"flex", gap:6, marginBottom:12 }}>
+                  <span style={{ fontFamily:"'Fredoka One',cursive", fontSize:10, color:J.muted, alignSelf:"center", letterSpacing:1 }}>FOR:</span>
+                  {Object.entries(USERS).map(([id,u])=>(
+                    <button key={id} onClick={()=>setOwner(id)}
+                      style={{ flex:1, background:owner===id?ownerColor(id)+"33":"transparent", border:`2px solid ${ownerColor(id)}`, borderRadius:50, padding:"5px 0", color:ownerColor(id), fontFamily:"'Fredoka One',cursive", fontSize:12, cursor:"pointer", transition:"all .2s", boxShadow:owner===id?`0 0 10px ${ownerColor(id)}55`:"none" }}>
+                      {u.emoji} {u.name}
+                    </button>
+                  ))}
+                </div>
+                <GlowBtn color={selCol} onClick={addEv} style={{ width:"100%", textAlign:"center" }}>+ Add Event</GlowBtn>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── APP SHELL ────────────────────────────────────────────────────────────────
+function App() {
+  const now      = new Date();
+  const planData = useData();
+  const { synced } = planData;
+
+  const [currentUser, setCurrentUser] = useState(null); // null = logged out
+  const [view,        setView]        = useState("calendar");
+  const [year,        setYear]        = useState(now.getFullYear());
+  const [month,       setMonth]       = useState(now.getMonth());
+  const [weekOffset,  setWeekOffset]  = useState(0);
+  const [selectedDate,setSelectedDate]= useState(null);
+
+  const goToDay = date => { setSelectedDate(date); setView("daily"); };
+
+  if (!currentUser) {
+    return <LoginScreen onLogin={user => { setCurrentUser(user); setView(user==="ashley"?"monthly":"weekly"); }}/>;
+  }
+
+  const user = USERS[currentUser];
+  const isAshley = currentUser === "ashley";
+  const primaryAccent = isAshley ? J.pink : M.blue;
+  const secondAccent  = isAshley ? J.purple : M.green;
+
+  // Tabs — personal tabs scoped to current user, shared tabs for all
+  const tabs = [
+    { id:"calendar", label:"Family",  emoji:"🏠", color:J.purple,   shared:true },
+    { id:"weekly",   label:"Weekly",  emoji:"📆",  color:secondAccent },
+    { id:"daily",    label:"Daily",   emoji:"📄",  color:isAshley?J.teal:M.teal },
+    { id:"meals",    label:"Meals",   emoji:"🍽️",  color:J.orange,   shared:true },
+  ];
+
+  const subtitle = view==="weekly"
+    ? (()=>{ const wd=getWeekDates(weekOffset); const s=wd[0],e=wd[6]; return s.getMonth()===e.getMonth()?`${MONTHS[s.getMonth()]} ${s.getFullYear()}`:`${MONTHS[s.getMonth()].slice(0,3)} – ${MONTHS[e.getMonth()].slice(0,3)} ${e.getFullYear()}`; })()
+    : view==="daily" && selectedDate ? `${MONTHS[selectedDate.getMonth()]} ${selectedDate.getFullYear()}`
+    : view==="meals" ? "plan & shop"
+    : view==="calendar" ? "family calendar"
+    : `${MONTHS[month]} ${year}`;
+
+  // For personal views, scope data keys to the current user
+  const scopedData = {
+    ...planData,
+    get:  k => planData.get( view==="calendar"||view==="meals" ? k : `${currentUser}-${k}`),
+    set:  (k,v) => planData.set( view==="calendar"||view==="meals" ? k : `${currentUser}-${k}`, v),
+    getJ: (k,d) => planData.getJ(view==="calendar"||view==="meals" ? k : `${currentUser}-${k}`, d),
+    setJ: (k,v) => planData.setJ(view==="calendar"||view==="meals" ? k : `${currentUser}-${k}`, v),
+  };
+
+  // For meal view always use shared keys (no user prefix)
+  const sharedData = planData;
+
+  return (
+    <div style={{ minHeight:"100vh", color:J.text, position:"relative" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Pacifico&family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap');
+        *{box-sizing:border-box;margin:0;padding:0;}
+        textarea::placeholder,input::placeholder{color:#7878AA88;}
+        ::-webkit-scrollbar{width:5px;height:5px;}
+        ::-webkit-scrollbar-track{background:#03020F;}
+        ::-webkit-scrollbar-thumb{background:#A020F066;border-radius:4px;}
+        details>summary{list-style:none;}
+        details>summary::-webkit-details-marker{display:none;}
+        @keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+      `}</style>
+
+      <GalaxyBackground/>
+
+      {/* Header */}
+      <div style={{ position:"sticky", top:0, zIndex:200, backdropFilter:"blur(20px)", background:`linear-gradient(180deg,${J.card}EE 0%,${J.card}AA 60%,transparent 100%)`, borderBottom:`1px solid ${primaryAccent}44`, padding:"18px 28px 0" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
+          <div style={{ display:"flex", alignItems:"baseline", gap:10 }}>
+            <h1 style={{ fontFamily:"'Pacifico',cursive", fontSize:28, background:`linear-gradient(135deg,${J.pink},${J.purple},${M.blue},${M.green})`, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", filter:`drop-shadow(0 0 20px ${J.purple}44)` }}>
+              ✦ Brush Family Planner ✦
+            </h1>
+            <span style={{ fontFamily:"'Nunito',sans-serif", fontSize:13, color:J.muted }}>{subtitle}</span>
+            <span title={synced?"Synced":"Saving..."} style={{ width:8, height:8, borderRadius:"50%", background:synced?J.green:J.orange, display:"inline-block", boxShadow:synced?`0 0 6px ${J.green}`:`0 0 6px ${J.orange}`, flexShrink:0 }}/>
+          </div>
+          {/* User pill + logout */}
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            <div style={{ background:primaryAccent+"22", border:`1.5px solid ${primaryAccent}`, borderRadius:50, padding:"5px 14px", fontFamily:"'Fredoka One',cursive", fontSize:13, color:primaryAccent }}>
+              {user.emoji} {user.name}
+            </div>
+            <button onClick={()=>{ setCurrentUser(null); setView("calendar"); }}
+              style={{ background:"transparent", border:`1.5px solid ${J.border}`, borderRadius:50, padding:"5px 12px", color:J.muted, fontFamily:"'Fredoka One',cursive", fontSize:11, cursor:"pointer" }}>
+              switch user
+            </button>
+          </div>
+        </div>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+          {tabs.map(t=>{
+            const active = view===t.id;
+            return (
+              <button key={t.id} onClick={()=>{ setView(t.id); if(t.id==="daily"&&!selectedDate) setSelectedDate(new Date()); }}
+                style={{ background:active?t.color:"transparent", border:`2px solid ${t.color}`, borderRadius:"12px 12px 0 0", padding:"7px 18px", color:active?J.dark:t.color, fontFamily:"'Fredoka One',cursive", fontSize:13, cursor:"pointer", boxShadow:active?`0 0 18px ${t.color}77`:"none", transition:"all .2s", position:"relative" }}>
+                {t.emoji} {t.label}
+                {t.shared && <span style={{ position:"absolute", top:-6, right:-4, fontSize:8, background:J.purple, color:"#fff", borderRadius:50, padding:"1px 5px", fontFamily:"'Fredoka One',cursive", letterSpacing:0.5 }}>shared</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Content */}
+      <div style={{ position:"relative", zIndex:1, maxWidth:1300, margin:"0 auto", padding:"28px 24px 60px" }}>
+        {view==="calendar" && <FamilyCalendar data={planData} year={year} month={month} setYear={setYear} setMonth={setMonth} currentUser={currentUser}/>}
+        {view==="weekly"   && <WeeklyView    data={scopedData} weekOffset={weekOffset} setWeekOffset={setWeekOffset} onDayClick={goToDay}/>}
+        {view==="daily"    && selectedDate   && <DailyView data={scopedData} date={selectedDate} onBack={()=>setView("weekly")}/>}
+        {view==="meals"    && <MealView      data={sharedData}/>}
+      </div>
+    </div>
+  );
+}
+
+
+    function mountApp() {
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(React.createElement(App));
+    }
+    if (window.firebaseReady) {
+      mountApp();
+    } else {
+      window.addEventListener("firebase-ready", mountApp, { once: true });
+      setTimeout(function() { if (!window.firebaseReady) mountApp(); }, 3000);
+    }
+  </script>
+</body>
+</html>
